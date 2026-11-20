@@ -2,7 +2,7 @@
  * components/sensors/FingerCard.jsx — DEXTER dark theme
  *
  * Dark navy card with per-finger accent color, technical mono labels,
- * animated progress bar, ADC readout. All logic preserved.
+ * animated progress bar, ROM angle in degrees (°), and ADC readout.
  */
 
 import { motion } from 'framer-motion';
@@ -25,6 +25,9 @@ export default function FingerCard({ finger }) {
   const accentColor = FINGER_BAR_COLOR[color] || FINGER_BAR_COLOR.blue;
   const svgColors   = FINGER_SVG_COLORS[id]   || FINGER_SVG_COLORS.thumb;
 
+  // Calculate clinical Range of Motion (ROM) in degrees (0° extension - 90° flexion)
+  const angleDeg = Math.round((percent / 100) * 90);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -42,8 +45,10 @@ export default function FingerCard({ finger }) {
       }}
     >
       {/* Top accent line */}
-      <div className="absolute top-0 left-0 right-0 h-0.5 rounded-t-xl"
-        style={{ background: isLive ? accentColor : '#2A3F58', opacity: isLive ? 1 : 0.4, transition: 'background 0.4s' }} />
+      <div
+        className="absolute top-0 left-0 right-0 h-0.5 rounded-t-xl"
+        style={{ background: isLive ? accentColor : '#2A3F58', opacity: isLive ? 1 : 0.4, transition: 'background 0.4s' }}
+      />
 
       {/* Header row */}
       <div className="flex items-center justify-between">
@@ -60,34 +65,39 @@ export default function FingerCard({ finger }) {
             border: `1px solid ${isLive ? accentColor + '40' : '#2A3F58'}`,
           }}
         >
-          <span className="w-1.5 h-1.5 rounded-full"
+          <span
+            className="w-1.5 h-1.5 rounded-full"
             style={{
               background: isLive ? accentColor : '#7090B0',
               boxShadow: isLive ? `0 0 6px ${accentColor}` : 'none',
               animation: isLive ? 'pulseGlow 2s ease-in-out infinite' : 'none',
-            }} />
-          <span className="label-mono" style={{
-            color: isLive ? accentColor : '#7090B0',
-            fontSize: '0.58rem',
-            letterSpacing: '0.08em',
-          }}>
+            }}
+          />
+          <span
+            className="label-mono"
+            style={{
+              color: isLive ? accentColor : '#94A3B8',
+              fontSize: '0.58rem',
+              letterSpacing: '0.08em',
+            }}
+          >
             {status.toUpperCase()}
           </span>
         </div>
       </div>
 
-      {/* Big percentage + ADC */}
+      {/* Percentage + ROM Angle + ADC Readout */}
       <div className="flex items-end justify-between">
         <div>
           <motion.div
             key={percent}
-            animate={{ scale: [1, 1.06, 1] }}
+            animate={{ scale: [1, 1.05, 1] }}
             transition={{ duration: 0.3 }}
             className="flex items-baseline gap-1"
           >
             <span
               className="font-display font-700 text-4xl"
-              style={{ color: isLive ? accentColor : '#08111F' }}
+              style={{ color: isLive ? accentColor : '#94A3B8' }}
             >
               {percent}
             </span>
@@ -96,10 +106,17 @@ export default function FingerCard({ finger }) {
           <span className="label-mono" style={{ color: '#7090B0', fontSize: '0.6rem' }}>BEND LEVEL</span>
         </div>
 
-        {/* ADC readout — technical */}
+        {/* Clinical ROM Angle & ADC Readout */}
         <div className="text-right">
-          <div className="font-mono text-xs" style={{ color: '#7090B0' }}>{value}</div>
-          <div className="label-mono" style={{ color: '#2A3F58', fontSize: '0.55rem' }}>ADC RAW</div>
+          <div className="font-mono text-base font-bold text-white flex items-center justify-end gap-1">
+            <span>{angleDeg}°</span>
+          </div>
+          <div className="label-mono text-[9px] text-cyan-400 font-semibold tracking-wide">
+            ROM ANGLE
+          </div>
+          <div className="font-mono text-[10px] text-slate-500 mt-0.5">
+            ADC: {value}
+          </div>
         </div>
       </div>
 
@@ -113,8 +130,10 @@ export default function FingerCard({ finger }) {
             transition={{ type: 'spring', stiffness: 60, damping: 20 }}
           />
         </div>
-        <div className="flex justify-between mt-1" style={{ color: '#2A3F58', fontSize: '0.55rem', fontFamily: 'monospace' }}>
-          <span>0</span><span>50%</span><span>100</span>
+        <div className="flex justify-between mt-1" style={{ color: '#64748B', fontSize: '0.55rem', fontFamily: 'monospace' }}>
+          <span>0° (Ext)</span>
+          <span>45°</span>
+          <span>90° (Flex)</span>
         </div>
       </div>
     </motion.div>

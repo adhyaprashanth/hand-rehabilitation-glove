@@ -2,12 +2,12 @@
  * components/layout/Navbar.jsx — DEXTER dark theme
  *
  * Clean dark navbar with subtle border, professional status indicator,
- * and ESP32 USB hardware connect button.
+ * ESP32 USB hardware connect button, and Physiotherapist Portal switcher.
  */
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Activity, Radio, Usb, Plug } from 'lucide-react';
+import { Menu, X, Activity, Radio, Usb, Plug, Stethoscope } from 'lucide-react';
 
 const NAV_LINKS = [
   { label: 'Home',          href: '#hero' },
@@ -23,6 +23,10 @@ export default function Navbar({
   isWebSerialSupported = true,
   onConnectESP32,
   onDisconnectESP32,
+  currentView = 'patient',
+  onSwitchView,
+  physioUser = null,
+  onOpenPhysioModal,
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -36,6 +40,14 @@ export default function Navbar({
 
   const handleNavClick = (href) => {
     setMobileOpen(false);
+    if (currentView !== 'patient') {
+      if (onSwitchView) onSwitchView('patient');
+      setTimeout(() => {
+        const el = document.querySelector(href);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+      return;
+    }
     const el = document.querySelector(href);
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
@@ -49,6 +61,16 @@ export default function Navbar({
         if (onConnectESP32) await onConnectESP32();
       } finally {
         setConnecting(false);
+      }
+    }
+  };
+
+  const handlePhysioClick = () => {
+    if (!physioUser) {
+      if (onOpenPhysioModal) onOpenPhysioModal();
+    } else {
+      if (onSwitchView) {
+        onSwitchView(currentView === 'physio' ? 'patient' : 'physio');
       }
     }
   };
@@ -69,7 +91,10 @@ export default function Navbar({
         <div className="flex items-center justify-between h-16">
 
           {/* Logo */}
-          <div className="flex items-center gap-3">
+          <div
+            className="flex items-center gap-3 cursor-pointer"
+            onClick={() => handleNavClick('#hero')}
+          >
             <div className="w-8 h-8 rounded-lg bg-electric-500/10 border border-electric-500/30 flex items-center justify-center">
               <Activity className="w-4 h-4 text-electric-400" />
             </div>
@@ -79,9 +104,9 @@ export default function Navbar({
             </div>
           </div>
 
-          {/* Desktop nav links */}
-          <div className="hidden md:flex items-center gap-1">
-            {NAV_LINKS.map(link => (
+          {/* Desktop nav links (visible in patient view) */}
+          <div className="hidden lg:flex items-center gap-1">
+            {currentView === 'patient' && NAV_LINKS.map(link => (
               <button
                 key={link.href}
                 onClick={() => handleNavClick(link.href)}
@@ -95,15 +120,40 @@ export default function Navbar({
             ))}
           </div>
 
-          {/* Status + Connect Button + mobile toggle */}
-          <div className="flex items-center gap-3">
+          {/* Status + Connect Button + Physio Portal + mobile toggle */}
+          <div className="flex items-center gap-2 sm:gap-3">
+
+            {/* Physiotherapist Portal Switcher */}
+            <button
+              onClick={handlePhysioClick}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 shadow-sm"
+              style={{
+                background: currentView === 'physio'
+                  ? 'rgba(168, 85, 247, 0.2)'
+                  : 'rgba(59, 130, 246, 0.15)',
+                border: currentView === 'physio'
+                  ? '1px solid rgba(168, 85, 247, 0.5)'
+                  : '1px solid rgba(59, 130, 246, 0.35)',
+                color: currentView === 'physio' ? '#C084FC' : '#93C5FD',
+              }}
+              title="Switch between Live Glove Demo and Physiotherapist Clinical Portal"
+            >
+              <Stethoscope className="w-3.5 h-3.5" />
+              <span>
+                {currentView === 'physio'
+                  ? 'Glove Demo View'
+                  : physioUser
+                  ? 'Physio Portal'
+                  : 'Physio Portal'}
+              </span>
+            </button>
 
             {/* ESP32 Connect / Disconnect Button */}
             {isWebSerialSupported ? (
               <button
                 onClick={handleConnectToggle}
                 disabled={connecting}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shadow-sm"
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shadow-sm"
                 style={{
                   background: isSerialConnected
                     ? 'rgba(16,185,129,0.15)'
@@ -132,7 +182,7 @@ export default function Navbar({
 
             {/* Mode Indicator badge */}
             <div
-              className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs"
+              className="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs"
               style={{
                 background: isSerialConnected ? 'rgba(16,185,129,0.08)' : 'rgba(245,158,11,0.08)',
                 borderColor: isSerialConnected ? 'rgba(52,211,153,0.3)' : 'rgba(245,158,11,0.3)',
@@ -156,7 +206,7 @@ export default function Navbar({
             {/* Mobile hamburger */}
             <button
               onClick={() => setMobileOpen(v => !v)}
-              className="md:hidden p-2 rounded-lg transition-colors"
+              className="lg:hidden p-2 rounded-lg transition-colors"
               style={{ color: '#7090B0' }}
               onMouseEnter={e => { e.currentTarget.style.color = '#E8F2FF'; e.currentTarget.style.background = 'rgba(42,63,88,0.4)'; }}
               onMouseLeave={e => { e.currentTarget.style.color = '#7090B0'; e.currentTarget.style.background = 'transparent'; }}
@@ -175,10 +225,21 @@ export default function Navbar({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="md:hidden backdrop-blur-md border-t overflow-hidden"
+            className="lg:hidden backdrop-blur-md border-t overflow-hidden"
             style={{ background: 'rgba(8,17,31,0.98)', borderTopColor: 'rgba(42,63,88,0.5)' }}
           >
             <div className="px-4 py-4 space-y-2">
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  handlePhysioClick();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg text-purple-300 bg-purple-500/10 border border-purple-500/30"
+              >
+                <Stethoscope className="w-4 h-4" />
+                <span>{currentView === 'physio' ? 'Switch to Glove Demo View' : 'Open Physiotherapist Portal'}</span>
+              </button>
+
               {NAV_LINKS.map(link => (
                 <button
                   key={link.href}

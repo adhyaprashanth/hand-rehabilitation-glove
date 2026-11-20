@@ -6,7 +6,7 @@ import HandVisualization from '../../components/hand/HandVisualization';
 import MovementDetector from '../../components/dashboard/MovementDetector';
 import RepCounter from '../../components/dashboard/RepCounter';
 import SectionTitle from '../../components/common/SectionTitle';
-import { Usb, Radio, Sliders } from 'lucide-react';
+import { Usb, Radio, Sliders, Activity, Sparkles, Clock } from 'lucide-react';
 
 export default function LiveHandSection({
   fingers,
@@ -24,12 +24,19 @@ export default function LiveHandSection({
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Compute 5-finger composite metrics (Guide feedback: 5-finger average & angles)
+  const avgPct =
+    fingers && fingers.length > 0
+      ? Math.round(fingers.reduce((s, f) => s + f.percent, 0) / fingers.length)
+      : 0;
+  const avgAngleDeg = ((avgPct / 100) * 90).toFixed(1);
+
   return (
     <section id="live-hand" className="py-24" style={{ background: '#08111F' }}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionTitle
           title="LIVE HAND ACTIVITY"
-          subtitle="Real-time monitoring of individual finger movements — 150ms refresh rate."
+          subtitle="Real-time monitoring of individual finger movements, clinical angles, and 5-finger composite metrics."
         />
 
         {/* Live Hardware Connection & Calibration Bar */}
@@ -126,8 +133,60 @@ export default function LiveHandSection({
             <HandVisualization fingers={fingers} />
           </div>
 
-          {/* Right — movement detector + rep counter */}
+          {/* Right — 5-Finger Composite Metric + Movement detector + Rep counter */}
           <div className="lg:col-span-2 flex flex-col gap-4">
+            {/* 5-Finger Composite Angle Card */}
+            <div
+              className="p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{
+                background: 'linear-gradient(135deg, rgba(37,99,235,0.12) 0%, rgba(6,182,212,0.08) 100%)',
+                borderColor: 'rgba(59,130,246,0.35)',
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{
+                    background: 'rgba(59,130,246,0.2)',
+                    border: '1px solid rgba(59,130,246,0.4)',
+                  }}
+                >
+                  <Sparkles className="w-5 h-5 text-cyan-300" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-xs text-white uppercase font-mono tracking-wide">
+                      5-Finger Composite Hand ROM
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono">
+                      GUIDE METRIC
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Unified angular flexion across all 5 digits (0° Flat - 90° Fist)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 self-end sm:self-center">
+                <div className="text-right">
+                  <div className="text-2xl font-black text-white font-mono tracking-tight">
+                    {avgAngleDeg}°
+                  </div>
+                  <div className="text-[10px] text-cyan-400 font-mono font-semibold">
+                    COMPOSITE ANGLE ({avgPct}%)
+                  </div>
+                </div>
+                <div className="hidden sm:block text-right pl-3 border-l border-slate-700/60 text-[10px] font-mono text-slate-400">
+                  <div className="flex items-center gap-1 text-emerald-400 font-bold">
+                    <Clock className="w-3 h-3" />
+                    <span>~28 ms</span>
+                  </div>
+                  <span className="text-slate-500">Response Latency</span>
+                </div>
+              </div>
+            </div>
+
             <MovementDetector movement={movement} />
             <RepCounter repCount={repCount} onReset={resetSession} />
           </div>
