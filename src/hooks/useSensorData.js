@@ -97,6 +97,7 @@ export function useSensorData() {
   const historyRef = useRef(Object.fromEntries(FINGERS.map(f => [f.id, []])));
   const repStateRef = useRef({ repCount: 0, wasFlexed: false });
   const liveRawRef = useRef({ thumb: 1000, index: 1000, middle: 1000, ring: 1000, little: 1000 });
+  const liveDirectPctRef = useRef(null);
   const calibrationRef = useRef(calibration);
   calibrationRef.current = calibration;
 
@@ -203,6 +204,9 @@ export function useSensorData() {
       }
     }
 
+    let hasDirectPct = false;
+    const directPct = {};
+
     if (parsedData) {
       FINGERS.forEach(f => {
         if (parsedData[f.id] !== undefined) {
@@ -215,26 +219,48 @@ export function useSensorData() {
         }
       });
     } else {
-      // Strategy 2: Text matching regex
-      const thumbMatch  = line.match(/Thumb.*?Raw[:=]\s*(\d+)/i);
-      const indexMatch  = line.match(/Index.*?Raw[:=]\s*(\d+)/i);
-      const middleMatch = line.match(/Middle.*?Raw[:=]\s*(\d+)/i);
-      const ringMatch   = line.match(/Ring.*?Raw[:=]\s*(\d+)/i);
-      const littleMatch = line.match(/Little.*?Raw[:=]\s*(\d+)/i);
+      // Strategy 2A: Percentage stream from auto-zero ESP32 firmware:
+      // e.g. "T: 0% | I: 45% | M: 60% | R: 30% | L: 15%"
+      const pctMatchT = line.match(/\bT:\s*(\d+)%/i);
+      const pctMatchI = line.match(/\bI:\s*(\d+)%/i);
+      const pctMatchM = line.match(/\bM:\s*(\d+)%/i);
+      const pctMatchR = line.match(/\bR:\s*(\d+)%/i);
+      const pctMatchL = line.match(/\bL:\s*(\d+)%/i);
 
-      if (thumbMatch)  liveRawRef.current.thumb  = parseInt(thumbMatch[1], 10);
-      if (indexMatch)  liveRawRef.current.index  = parseInt(indexMatch[1], 10);
-      if (middleMatch) liveRawRef.current.middle = parseInt(middleMatch[1], 10);
-      if (ringMatch)   liveRawRef.current.ring   = parseInt(ringMatch[1], 10);
-      if (littleMatch) liveRawRef.current.little = parseInt(littleMatch[1], 10);
+      if (pctMatchT || pctMatchI || pctMatchM || pctMatchR || pctMatchL) {
+        hasDirectPct = true;
+        if (pctMatchT) directPct.thumb  = Math.max(0, Math.min(100, parseInt(pctMatchT[1], 10)));
+        if (pctMatchI) directPct.index  = Math.max(0, Math.min(100, parseInt(pctMatchI[1], 10)));
+        if (pctMatchM) directPct.middle = Math.max(0, Math.min(100, parseInt(pctMatchM[1], 10)));
+        if (pctMatchR) directPct.ring   = Math.max(0, Math.min(100, parseInt(pctMatchR[1], 10)));
+        if (pctMatchL) directPct.little = Math.max(0, Math.min(100, parseInt(pctMatchL[1], 10)));
+        liveDirectPctRef.current = { ...(liveDirectPctRef.current || {}), ...directPct };
+      } else {
+        // Strategy 2B: Text matching regex ("Thumb Raw: 950")
+        const thumbMatch  = line.match(/Thumb.*?Raw[:=]\s*(\d+)/i);
+        const indexMatch  = line.match(/Index.*?Raw[:=]\s*(\d+)/i);
+        const middleMatch = line.match(/Middle.*?Raw[:=]\s*(\d+)/i);
+        const ringMatch   = line.match(/Ring.*?Raw[:=]\s*(\d+)/i);
+        const littleMatch = line.match(/Little.*?Raw[:=]\s*(\d+)/i);
 
-      // Single sensor fallback
-      if (!thumbMatch && !indexMatch && !middleMatch && !ringMatch && !littleMatch) {
-        const singleMatch = line.match(/Raw[:=]\s*(\d+)/i);
-        if (singleMatch) {
-          liveRawRef.current.thumb = parseInt(singleMatch[1], 10);
+        if (thumbMatch)  liveRawRef.current.thumb  = parseInt(thumbMatch[1], 10);
+        if (indexMatch)  liveRawRef.current.index  = parseInt(indexMatch[1], 10);
+        if (middleMatch) liveRawRef.current.middle = parseInt(middleMatch[1], 10);
+        if (ringMatch)   liveRawRef.current.ring   = parseInt(ringMatch[1], 10);
+        if (littleMatch) liveRawRef.current.little = parseInt(littleMatch[1], 10);
+
+        // Single sensor fallback
+        if (!thumbMatch && !indexMatch && !middleMatch && !ringMatch && !littleMatch) {
+          const singleMatch = line.match(/Raw[:=]\s*(\d+)/i);
+          if (singleMatch) {
+            liveRawRef.current.thumb = parseInt(singleMatch[1], 10);
+          }
         }
       }
+    }
+
+    if (!hasDirectPct) {
+      liveDirectPctRef.current = null;
     }
 
     // Build finger telemetry with per-finger calibrated percent
@@ -243,9 +269,14 @@ export function useSensorData() {
     const currentCal = calibrationRef.current;
 
     const fingers = FINGERS.map(f => {
-      const rawVal = liveRawRef.current[f.id] ?? 1000;
       const cal = currentCal[f.id] || DEFAULT_CALIBRATION[f.id];
-      const percent = calculateBendPercent(rawVal, cal.flat, cal.bent);
+      const useDirect = liveDirectPctRef.current && liveDirectPctRef.current[f.id] !== undefined;
+      const percent = useDirect
+        ? liveDirectPctRef.current[f.id]
+        : calculateBendPercent(liveRawRef.current[f.id] ?? 1000, cal.flat, cal.bent);
+      const rawVal = useDirect
+        ? Math.round(cal.flat - (percent / 100) * (cal.flat - cal.bent))
+        : (liveRawRef.current[f.id] ?? 1000);
       const status = percent >= 60 ? 'Bending' : percent >= 20 ? 'Active' : 'Resting';
 
       // History buffer (safe immutable append)
