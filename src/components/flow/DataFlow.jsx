@@ -7,43 +7,50 @@
  */
 
 import { motion } from 'framer-motion';
-import { Hand, Cpu, Wifi, Cloud, Monitor } from 'lucide-react';
+import { Stethoscope, Ghost, Hand, Cpu, Monitor, FileText } from 'lucide-react';
 
 const FLOW_STEPS = [
   {
-    Icon:        Hand,
-    title:       'Flex Sensors ×5',
-    description: 'Each finger wears a flex sensor that measures bending resistance.',
-    accent:      '#22D3EE',
+    Icon:        Stethoscope,
+    title:       'Physio Portal Prescription',
+    description: 'Physiotherapist sets target finger, bending angle, repetitions, and hold duration.',
+    accent:      '#A78BFA',
     index:       '01',
   },
   {
-    Icon:        Cpu,
-    title:       'ESP32 MCU',
-    description: 'Reads all 5 ADC channels and computes bending percentages.',
-    accent:      '#3B82F6',
+    Icon:        Ghost,
+    title:       'Ghost-Hand & Voice Guidance',
+    description: 'Live Hand renders a dotted Ghost Target while Voice Assistance gives hands-free cues & 3-2-1 hold countdown.',
+    accent:      '#22D3EE',
     index:       '02',
   },
   {
-    Icon:        Wifi,
-    title:       'Wi-Fi Transmission',
-    description: 'ESP32 streams processed data over Wi-Fi to the cloud in real time.',
-    accent:      '#34D399',
+    Icon:        Hand,
+    title:       'Glove Flex Sensors ×5',
+    description: 'Patient performs guided movement; flex sensors capture real-time finger bending.',
+    accent:      '#3B82F6',
     index:       '03',
   },
   {
-    Icon:        Cloud,
-    title:       'Firebase Database',
-    description: 'Cloud database stores and pushes live sensor readings to subscribers.',
-    accent:      '#A78BFA',
+    Icon:        Cpu,
+    title:       'ESP32 Real-Time Telemetry',
+    description: 'ESP32 samples all 5 ADC channels and streams live angles to the dashboard.',
+    accent:      '#34D399',
     index:       '04',
   },
   {
     Icon:        Monitor,
-    title:       'Live Dashboard',
-    description: 'This website reads Firebase and renders every finger movement live.',
-    accent:      '#FB7185',
+    title:       'Closed-Loop Performance Analysis',
+    description: 'Dashboard compares live movement against the Ghost Target and counts accurate repetitions.',
+    accent:      '#FBBF24',
     index:       '05',
+  },
+  {
+    Icon:        FileText,
+    title:       'Patient Record & Clinical Report',
+    description: 'Session reps, avg angle, and accuracy are saved to the Physio Portal with printable clinical reports.',
+    accent:      '#FB7185',
+    index:       '06',
   },
 ];
 

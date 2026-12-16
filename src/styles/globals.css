@@ -167,3 +167,146 @@ body {
   transition: all 0.2s;
 }
 .btn-ghost:hover { background: rgba(42,63,88,0.5); color: var(--text-primary); }
+
+/* ─── Print Clinical Report ───────────────────────────────────── */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #printable-clinical-report,
+  #printable-clinical-report * {
+    visibility: visible;
+  }
+  #printable-clinical-report {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}
+
+/* ─── Patient View — Very Light Blue Gradient Theme ────────────── */
+.patient-light {
+  --bg-primary:       #F4F7FF;
+  --bg-secondary:     #EEF3FF;
+  --bg-card:          rgba(255, 255, 255, 0.92);
+  --bg-card-elevated: rgba(241, 245, 255, 0.95);
+  --border-subtle:    rgba(148, 163, 184, 0.35);
+  --border-muted:     rgba(148, 163, 184, 0.22);
+  --text-primary:     #0F172A;
+  --text-secondary:   #334155;
+  --text-muted:       #475569;
+  --text-faint:       #64748B;
+  color: #0F172A;
+}
+
+.patient-light section,
+.patient-light footer {
+  background: transparent !important;
+}
+
+.patient-light nav {
+  background: rgba(240, 245, 255, 0.88) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+.patient-light nav button {
+  color: #334155 !important;
+}
+.patient-light nav button:hover {
+  background: rgba(59, 130, 246, 0.1) !important;
+  color: #1D4ED8 !important;
+}
+
+.patient-light h1,
+.patient-light h2,
+.patient-light h3,
+.patient-light .text-white {
+  color: #0F172A !important;
+}
+
+.patient-light .text-slate-200,
+.patient-light .text-slate-300,
+.patient-light [style*="rgb(232, 242, 255)"],
+.patient-light [style*="rgb(149, 178, 204)"] {
+  color: #1E293B !important;
+}
+
+.patient-light .text-slate-400,
+.patient-light .text-slate-500,
+.patient-light [style*="rgb(112, 144, 176)"] {
+  color: #475569 !important;
+}
+
+/* Preserve white text on solid primary blue/emerald/violet CTA buttons */
+.patient-light button[style*="linear-gradient"],
+.patient-light button[style*="rgb(59, 130, 246)"],
+.patient-light button[style*="rgba(59, 130, 246, 0.9)"],
+.patient-light a.btn-primary,
+.patient-light .btn-primary {
+  color: #FFFFFF !important;
+}
+
+/* Light frosted cards replacing dark #0F1E30 / #0C1828 / #08111F surfaces */
+.patient-light .surface,
+.patient-light .surface-elevated,
+.patient-light .bg-navy-600,
+.patient-light .bg-navy-700,
+.patient-light .bg-navy-800,
+.patient-light [style*="rgb(15, 30, 48)"],
+.patient-light [style*="rgb(21, 36, 64)"],
+.patient-light [style*="rgb(12, 24, 40)"],
+.patient-light [style*="rgb(8, 17, 31)"],
+.patient-light [style*="rgba(15, 30, 48"],
+.patient-light [style*="rgba(21, 36, 64"],
+.patient-light [style*="rgba(12, 24, 40"],
+.patient-light [style*="rgba(8, 17, 31"],
+.patient-light .bg-\[\#08111F\],
+.patient-light .bg-\[\#0C1828\],
+.patient-light .bg-\[\#0F1E30\],
+.patient-light .bg-\[\#152440\] {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  box-shadow: 0 4px 20px rgba(30, 58, 138, 0.06) !important;
+}
+
+.patient-light select,
+.patient-light input[type="text"],
+.patient-light input[type="number"] {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+}
+
+.patient-light .bg-tech-grid {
+  background-image:
+    linear-gradient(rgba(59, 130, 246, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59, 130, 246, 0.05) 1px, transparent 1px);
+}
+
+/* ─── Home-Matched Dark Theme (.home-dark) ────────────────────── */
+.home-dark {
+  background: #161618;
+  color: #F3F6FF;
+}
+.home-dark section,
+.home-dark footer {
+  background: transparent !important;
+}
+.home-dark nav {
+  background: rgba(22, 22, 24, 0.9) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+.home-dark .surface,
+.home-dark .surface-elevated,
+.home-dark [style*="rgb(15, 30, 48)"],
+.home-dark [style*="rgb(12, 24, 40)"],
+.home-dark [style*="rgb(8, 17, 31)"],
+.home-dark [style*="rgba(15, 30, 48"] {
+  background: rgba(28, 30, 36, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}

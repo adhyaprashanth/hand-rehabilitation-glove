@@ -11,14 +11,40 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { getSimulatedState, resetSimulator } from '../services/demoData/simulator';
 import { subscribeToSensorData } from '../services/firebase';
 import { connectWebSerial, disconnectWebSerial, isWebSerialSupported } from '../services/serial/webSerial';
 import { FINGERS } from '../constants/fingers';
 
 const USE_FIREBASE = false;
-const DEMO_UPDATE_INTERVAL_MS = 150;
 const HISTORY_MAX_POINTS = 50;
+
+function getIdleState() {
+  return {
+    fingers: FINGERS.map(f => ({
+      ...f,
+      percent: 0,
+      value: 1000,
+      status: 'Resting',
+    })),
+    movement: {
+      name: 'Waiting for Glove',
+      emoji: '🖐',
+      description: 'Connect ESP32 glove via USB to stream live finger data',
+      detected: false,
+      confidence: 0,
+      timestamp: Date.now(),
+    },
+    repCount: 0,
+    systemStatus: {
+      esp32Connected: false,
+      sensorsActive: false,
+      wifiConnected: false,
+      firebaseSynced: false,
+    },
+    history: Object.fromEntries(FINGERS.map(f => [f.id, []])),
+    isDemoMode: false,
+  };
+}
 
 const DEFAULT_CALIBRATION = {
   thumb:  { flat: 1000, bent: 500 },
@@ -52,8 +78,8 @@ function calculateBendPercent(raw, flat, bent) {
 }
 
 export function useSensorData() {
-  const [sensorState, setSensorState] = useState(() => getSimulatedState());
-  const [isConnected, setIsConnected] = useState(true);
+  const [sensorState, setSensorState] = useState(() => getIdleState());
+  const [isConnected, setIsConnected] = useState(false);
   const [isSerialConnected, setIsSerialConnected] = useState(false);
   const [packetCount, setPacketCount] = useState(0);
 
@@ -76,8 +102,12 @@ export function useSensorData() {
 
   const resetSession = useCallback(() => {
     repStateRef.current = { repCount: 0, wasFlexed: false };
-    resetSimulator();
-    setSensorState(getSimulatedState());
+    historyRef.current = Object.fromEntries(FINGERS.map(f => [f.id, []]));
+    setSensorState(prev => ({
+      ...prev,
+      repCount: 0,
+      history: Object.fromEntries(FINGERS.map(f => [f.id, []])),
+    }));
   }, []);
 
   const saveCalibration = useCallback((newCal) => {
@@ -288,8 +318,9 @@ export function useSensorData() {
   const connectESP32 = useCallback(async () => {
     return await connectWebSerial(handleRawSerialLine, (connected) => {
       setIsSerialConnected(connected);
+      setIsConnected(connected);
       if (!connected) {
-        setSensorState(getSimulatedState());
+        setSensorState(getIdleState());
       }
     });
   }, [handleRawSerialLine]);
@@ -297,7 +328,8 @@ export function useSensorData() {
   const disconnectESP32 = useCallback(async () => {
     await disconnectWebSerial((connected) => {
       setIsSerialConnected(connected);
-      setSensorState(getSimulatedState());
+      setIsConnected(connected);
+      setSensorState(getIdleState());
     });
   }, []);
 
@@ -309,16 +341,8 @@ export function useSensorData() {
         setIsConnected(true);
       });
       return () => unsubscribe();
-    } else if (!isSerialConnected) {
-      // Simulation mode
-      setIsConnected(true);
-      intervalRef.current = setInterval(() => {
-        setSensorState(getSimulatedState());
-      }, DEMO_UPDATE_INTERVAL_MS);
-
-      return () => clearInterval(intervalRef.current);
     }
-  }, [isSerialConnected]);
+  }, []);
 
   return {
     ...sensorState,

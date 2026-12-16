@@ -1,0 +1,353 @@
+/**
+ * hooks/useGuidedPhysio.js
+ *
+ * Closed-Loop Guided Physiotherapy Engine:
+ *   - Manages Patient Records & Prescriptions (Physio Portal)
+ *   - Computes Ghost-Hand Target Angles for Live Hand Visualization
+ *   - Drives the Browser Voice Assistant state machine (Bend -> Target Reached -> Hold 3,2,1 -> Release)
+ *   - Automatically records completed sessions into Patient Progress Records
+ */
+
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { speakInstruction, stopVoice } from '../services/voice/voiceAssistant';
+
+const PATIENTS_KEY = 'dexter_physio_patients_v3';
+const RECORDS_KEY = 'dexter_physio_records_v2';
+
+export const PRESCRIPTION_TARGETS = [
+  { id: 'all',    label: 'All Fingers (Hand Flexion)', fingers: ['thumb', 'index', 'middle', 'ring', 'little'] },
+  { id: 'pinch',  label: 'Thumb & Index (Pinch Grip)', fingers: ['thumb', 'index'] },
+  { id: 'thumb',  label: 'Thumb Isolation',            fingers: ['thumb'] },
+  { id: 'index',  label: 'Index Finger Isolation',     fingers: ['index'] },
+  { id: 'middle', label: 'Middle Finger Isolation',    fingers: ['middle'] },
+  { id: 'ring',   label: 'Ring Finger Isolation',      fingers: ['ring'] },
+  { id: 'little', label: 'Little Finger Isolation',    fingers: ['little'] },
+];
+
+const DEFAULT_PATIENTS = [
+  {
+    id: 'PATIENT-1',
+    name: 'Patient',
+    therapist: 'Doctor',
+  },
+];
+
+const DEFAULT_RECORDS = [];
+
+function loadJson(key, fallback, allowEmpty = false) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && (allowEmpty || parsed.length > 0)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+export function percentToAngle(percent) {
+  return Math.round((Math.max(0, Math.min(100, percent)) / 100) * 90);
+}
+
+export function angleToPercent(angle) {
+  return Math.round((Math.max(0, Math.min(90, angle)) / 90) * 100);
+}
+
+const PRESCRIPTION_KEY = 'dexter_physio_prescription_v2';
+
+export function useGuidedPhysio(fingers = []) {
+  const [patients, setPatients] = useState(() => loadJson(PATIENTS_KEY, DEFAULT_PATIENTS));
+  const [selectedPatientId, setSelectedPatientId] = useState(() => loadJson(PATIENTS_KEY, DEFAULT_PATIENTS)[0].id);
+  const [records, setRecords] = useState(() => loadJson(RECORDS_KEY, DEFAULT_RECORDS, true));
+
+  const [prescription, setPrescription] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PRESCRIPTION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.targetId) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return {
+      targetId: 'all',
+      targetAngle: 70,
+      repsTarget: 5,
+      holdSeconds: 3,
+    };
+  });
+
+  const [ghostEnabled, setGhostEnabled] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [guidedActive, setGuidedActive] = useState(false);
+
+  // Guided state machine: 'IDLE' | 'BENDING' | 'HOLDING' | 'RELEASE' | 'COMPLETED'
+  const [phase, setPhase] = useState('IDLE');
+  const [holdRemaining, setHoldRemaining] = useState(0);
+  const [guidedReps, setGuidedReps] = useState(0);
+  const [voiceCaption, setVoiceCaption] = useState('Select a prescription and start Guided Mode.');
+
+  // Refs for session metrics & timers
+  const phaseRef = useRef('IDLE');
+  const holdTimerRef = useRef(null);
+  const holdSamplesRef = useRef([]);
+  const repAvgAnglesRef = useRef([]);
+  const repAccuraciesRef = useRef([]);
+  const sessionSavedRef = useRef(false);
+  const guidedRepsRef = useRef(0);
+  const voiceEnabledRef = useRef(voiceEnabled);
+
+  useEffect(() => {
+    voiceEnabledRef.current = voiceEnabled;
+  }, [voiceEnabled]);
+
+  const selectedPatient = useMemo(
+    () => patients.find(p => p.id === selectedPatientId) || patients[0],
+    [patients, selectedPatientId]
+  );
+
+  const activeTargetConfig = useMemo(
+    () => PRESCRIPTION_TARGETS.find(t => t.id === prescription.targetId) || PRESCRIPTION_TARGETS[0],
+    [prescription.targetId]
+  );
+
+  // Persist patients, records & active prescription
+  useEffect(() => {
+    try { localStorage.setItem(PATIENTS_KEY, JSON.stringify(patients)); } catch { /* ignore */ }
+  }, [patients]);
+
+  useEffect(() => {
+    try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch { /* ignore */ }
+  }, [records]);
+
+  useEffect(() => {
+    try { localStorage.setItem(PRESCRIPTION_KEY, JSON.stringify(prescription)); } catch { /* ignore */ }
+  }, [prescription]);
+
+  const addPatient = useCallback((patientData = {}) => {
+    const clean = {
+      id: patientData.id || 'PATIENT-1',
+      name: 'Patient',
+      therapist: 'Doctor',
+    };
+    setPatients([clean]);
+    setSelectedPatientId(clean.id);
+    return clean;
+  }, []);
+
+  // Compute current angle of the prescribed target finger(s)
+  const currentTargetAngle = useMemo(() => {
+    if (!fingers || fingers.length === 0) return 0;
+    const targetFingers = fingers.filter(f => activeTargetConfig.fingers.includes(f.id));
+    if (targetFingers.length === 0) return 0;
+    const avgPct = targetFingers.reduce((acc, f) => acc + (f.percent || 0), 0) / targetFingers.length;
+    return percentToAngle(avgPct);
+  }, [fingers, activeTargetConfig]);
+
+  // Ghost Hand target percentages per finger
+  const ghostTargets = useMemo(() => {
+    const targetPct = angleToPercent(prescription.targetAngle);
+    return {
+      thumb:  activeTargetConfig.fingers.includes('thumb')  ? targetPct : 10,
+      index:  activeTargetConfig.fingers.includes('index')  ? targetPct : 10,
+      middle: activeTargetConfig.fingers.includes('middle') ? targetPct : 10,
+      ring:   activeTargetConfig.fingers.includes('ring')   ? targetPct : 10,
+      little: activeTargetConfig.fingers.includes('little') ? targetPct : 10,
+    };
+  }, [prescription.targetAngle, activeTargetConfig]);
+
+  const saveSessionRecord = useCallback((completedRepsCount, statusOverride) => {
+    if (sessionSavedRef.current) return null;
+    if (completedRepsCount <= 0 && statusOverride !== 'Completed') return null;
+
+    sessionSavedRef.current = true;
+    const avgAngle = repAvgAnglesRef.current.length > 0
+      ? Math.round(repAvgAnglesRef.current.reduce((a, b) => a + b, 0) / repAvgAnglesRef.current.length)
+      : Math.round(currentTargetAngle);
+
+    const accuracy = repAccuraciesRef.current.length > 0
+      ? Math.round(repAccuraciesRef.current.reduce((a, b) => a + b, 0) / repAccuraciesRef.current.length)
+      : Math.max(0, Math.min(100, Math.round(100 - Math.abs(prescription.targetAngle - avgAngle))));
+
+    const now = new Date();
+    const newRecord = {
+      id: `REC-${Date.now().toString().slice(-5)}`,
+      patientId: selectedPatient.id,
+      patientName: selectedPatient.name,
+      date: now.toISOString().slice(0, 10),
+      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      exercise: activeTargetConfig.label,
+      targetAngle: prescription.targetAngle,
+      holdSeconds: prescription.holdSeconds,
+      repsTarget: prescription.repsTarget,
+      repsCompleted: completedRepsCount,
+      avgAngle,
+      accuracy,
+      status: statusOverride || (completedRepsCount >= prescription.repsTarget ? 'Completed' : 'Partial'),
+    };
+
+    setRecords(prev => [newRecord, ...prev]);
+    return newRecord;
+  }, [selectedPatient, activeTargetConfig, prescription, currentTargetAngle]);
+
+  const clearHoldTimer = useCallback(() => {
+    if (holdTimerRef.current) {
+      clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }, []);
+
+  const say = useCallback((text, interrupt = true) => {
+    setVoiceCaption(text);
+    speakInstruction(text, { enabled: voiceEnabledRef.current, interrupt });
+  }, []);
+
+  const startGuidedSession = useCallback((customPrescription) => {
+    clearHoldTimer();
+    stopVoice();
+    if (customPrescription) {
+      setPrescription(customPrescription);
+    }
+    setGhostEnabled(true);
+    setGuidedActive(true);
+    setGuidedReps(0);
+    guidedRepsRef.current = 0;
+    repAvgAnglesRef.current = [];
+    repAccuraciesRef.current = [];
+    holdSamplesRef.current = [];
+    sessionSavedRef.current = false;
+
+    phaseRef.current = 'BENDING';
+    setPhase('BENDING');
+    setHoldRemaining(0);
+    say('Bend your finger slowly.');
+  }, [clearHoldTimer, say]);
+
+  const stopGuidedSession = useCallback(() => {
+    clearHoldTimer();
+    stopVoice();
+    if (guidedRepsRef.current > 0 && !sessionSavedRef.current) {
+      saveSessionRecord(guidedRepsRef.current, 'Partial');
+    }
+    setGuidedActive(false);
+    phaseRef.current = 'IDLE';
+    setPhase('IDLE');
+    setHoldRemaining(0);
+    setVoiceCaption('Guided session stopped.');
+  }, [clearHoldTimer, saveSessionRecord]);
+
+  // State machine evaluation on live angle updates
+  useEffect(() => {
+    if (!guidedActive) return;
+
+    const target = prescription.targetAngle;
+    const reachThreshold = Math.max(15, target - 10);
+    const releaseThreshold = Math.min(25, Math.round(target * 0.35));
+
+    if (phaseRef.current === 'BENDING') {
+      if (currentTargetAngle >= reachThreshold) {
+        // Transition to HOLDING
+        phaseRef.current = 'HOLDING';
+        setPhase('HOLDING');
+        holdSamplesRef.current = [currentTargetAngle];
+
+        let remaining = prescription.holdSeconds;
+        setHoldRemaining(remaining);
+        say(`Target reached. Hold for ${remaining}.`, true);
+
+        clearHoldTimer();
+        holdTimerRef.current = setInterval(() => {
+          remaining -= 1;
+          if (remaining > 0) {
+            setHoldRemaining(remaining);
+            say(`${remaining}`, true);
+          } else {
+            clearHoldTimer();
+            setHoldRemaining(0);
+
+            // Compute rep stats
+            const samples = holdSamplesRef.current;
+            const repAvg = samples.length > 0
+              ? samples.reduce((a, b) => a + b, 0) / samples.length
+              : target;
+            const diff = Math.abs(target - repAvg);
+            const repAcc = Math.max(50, Math.min(100, Math.round(100 - (diff / Math.max(target, 1)) * 100)));
+
+            repAvgAnglesRef.current.push(repAvg);
+            repAccuraciesRef.current.push(repAcc);
+
+            const nextReps = guidedRepsRef.current + 1;
+            guidedRepsRef.current = nextReps;
+            setGuidedReps(nextReps);
+
+            if (nextReps >= prescription.repsTarget) {
+              phaseRef.current = 'COMPLETED';
+              setPhase('COMPLETED');
+              setGuidedActive(false);
+              saveSessionRecord(nextReps, 'Completed');
+              say('Exercise complete. Great job! Progress saved to Physio Portal.', true);
+            } else {
+              phaseRef.current = 'RELEASE';
+              setPhase('RELEASE');
+              say('Slowly release.', true);
+            }
+          }
+        }, 1000);
+      }
+    } else if (phaseRef.current === 'HOLDING') {
+      holdSamplesRef.current.push(currentTargetAngle);
+    } else if (phaseRef.current === 'RELEASE') {
+      if (currentTargetAngle <= releaseThreshold) {
+        phaseRef.current = 'BENDING';
+        setPhase('BENDING');
+        say('Bend your finger slowly.', true);
+      }
+    }
+  }, [guidedActive, currentTargetAngle, prescription, clearHoldTimer, say, saveSessionRecord]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      clearHoldTimer();
+      stopVoice();
+    };
+  }, [clearHoldTimer]);
+
+  const patientRecords = useMemo(
+    () => records.filter(r => r.patientId === selectedPatient.id),
+    [records, selectedPatient.id]
+  );
+
+  const isTargetReached = ghostEnabled && currentTargetAngle >= Math.max(15, prescription.targetAngle - 10);
+
+  return {
+    patients,
+    selectedPatient,
+    selectedPatientId,
+    setSelectedPatientId,
+    addPatient,
+    records,
+    patientRecords,
+    prescription,
+    setPrescription,
+    activeTargetConfig,
+    ghostEnabled,
+    setGhostEnabled,
+    ghostTargets,
+    voiceEnabled,
+    setVoiceEnabled,
+    guidedActive,
+    phase,
+    holdRemaining,
+    guidedReps,
+    voiceCaption,
+    currentTargetAngle,
+    isTargetReached,
+    startGuidedSession,
+    stopGuidedSession,
+    saveSessionRecord,
+  };
+}

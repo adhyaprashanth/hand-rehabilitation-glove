@@ -282,25 +282,29 @@ const FEATURE_TAGS = [
   { icon: null,     label: 'Rep Counter' },
 ];
 
-export default function HeroSection() {
+export default function HeroSection({ disableBgAnimation = false }) {
   return (
     <section
       id="hero"
       className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16"
-      style={{ background: 'linear-gradient(160deg, #060E1A 0%, #08111F 50%, #0A1525 100%)' }}
+      style={disableBgAnimation ? undefined : { background: 'linear-gradient(160deg, #060E1A 0%, #08111F 50%, #0A1525 100%)' }}
     >
-      {/* Animated canvas trails */}
-      <HeroCanvas />
+      {!disableBgAnimation && (
+        <>
+          {/* Animated canvas trails */}
+          <HeroCanvas />
 
-      {/* Grid overlay */}
-      <div className="absolute inset-0 bg-tech-grid bg-grid opacity-100 pointer-events-none" />
+          {/* Grid overlay */}
+          <div className="absolute inset-0 bg-tech-grid bg-grid opacity-100 pointer-events-none" />
 
-      {/* Scan line */}
-      <div className="scan-line" />
+          {/* Scan line */}
+          <div className="scan-line" />
 
-      {/* Radial vignette */}
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 50%, transparent 40%, rgba(6,13,26,0.6) 100%)' }} />
+          {/* Radial vignette */}
+          <div className="absolute inset-0 pointer-events-none"
+            style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 50%, transparent 40%, rgba(6,13,26,0.6) 100%)' }} />
+        </>
+      )}
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">

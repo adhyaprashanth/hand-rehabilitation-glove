@@ -7,15 +7,21 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Activity, Radio, Usb, Plug } from 'lucide-react';
+import { Menu, X, Radio, Usb, Plug, Sun, Moon } from 'lucide-react';
 
-const NAV_LINKS = [
-  { label: 'Home',          href: '#hero' },
+const PATIENT_LINKS = [
+  { label: 'Home',          href: '#home' },
   { label: 'Live Glove',    href: '#live-hand' },
+  { label: 'Ghost Hand',    href: '#ghost-hand' },
   { label: 'Sensor Cards',  href: '#sensor-readings' },
   { label: 'Live Graph',    href: '#graph' },
   { label: 'Exercise Guide',href: '#exercises' },
-  { label: 'How It Works',  href: '#how-it-works' },
+  { label: 'Past Sessions', href: '#past-sessions' },
+];
+
+const PHYSIO_LINKS = [
+  { label: 'Home',          href: '#home' },
+  { label: 'Physio Portal', href: '#physio-portal' },
 ];
 
 export default function Navbar({
@@ -23,10 +29,17 @@ export default function Navbar({
   isWebSerialSupported = true,
   onConnectESP32,
   onDisconnectESP32,
+  onBackHome,
+  themeMode = 'dark',
+  onToggleTheme,
+  userRole = 'patient',
+  onViewPastSessions,
+  onNavigateSection,
 }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const links = userRole === 'physio' ? PHYSIO_LINKS : PATIENT_LINKS;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -36,6 +49,18 @@ export default function Navbar({
 
   const handleNavClick = (href) => {
     setMobileOpen(false);
+    if (href === '#home' && onBackHome) {
+      onBackHome();
+      return;
+    }
+    if (href === '#past-sessions' && onViewPastSessions) {
+      onViewPastSessions();
+      return;
+    }
+    if (onNavigateSection) {
+      onNavigateSection(href);
+      return;
+    }
     const el = document.querySelector(href);
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
@@ -68,20 +93,44 @@ export default function Navbar({
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
 
-          {/* Logo */}
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-electric-500/10 border border-electric-500/30 flex items-center justify-center">
-              <Activity className="w-4 h-4 text-electric-400" />
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="font-display font-700 text-sm text-white tracking-wide">DEXTER</span>
-              <span className="label-mono" style={{ fontSize: '0.6rem', letterSpacing: '0.1em', color: '#3B82F6' }}>REHAB GLOVE</span>
-            </div>
-          </div>
+          {/* Logo — matched to Home Page DEXTER wordmark */}
+          <button
+            type="button"
+            onClick={() => handleNavClick('#home')}
+            className="flex items-center gap-2.5 text-left hover:opacity-90 transition-opacity"
+            aria-label="DEXTER home"
+          >
+            <svg viewBox="0 0 38 38" className="w-8 h-8 flex-shrink-0" aria-hidden="true">
+              <defs>
+                <radialGradient id="dexter-logo-nav" cx="30%" cy="20%">
+                  <stop stopColor="#7d9efa" />
+                  <stop offset="1" stopColor="#4674e9" />
+                </radialGradient>
+              </defs>
+              <circle cx="23" cy="15" r="14" fill="url(#dexter-logo-nav)" />
+              <circle cx="10" cy="27" r="8" fill="#6389f0" />
+              <circle cx="15" cy="8" r="3.5" fill="#b2c7ff" opacity=".45" />
+            </svg>
+            <span className="flex flex-col leading-none gap-[4px]">
+              <span className="text-[22px] font-semibold tracking-[-1px] text-white">DEXTER</span>
+              <span
+                style={{
+                  fontSize: '7.5px',
+                  fontWeight: 500,
+                  letterSpacing: '0.24em',
+                  textTransform: 'uppercase',
+                  color: '#7c96cc',
+                  marginLeft: '1px',
+                }}
+              >
+                REHAB GLOVE
+              </span>
+            </span>
+          </button>
 
           {/* Desktop nav links */}
           <div className="hidden md:flex items-center gap-1">
-            {NAV_LINKS.map(link => (
+            {links.map(link => (
               <button
                 key={link.href}
                 onClick={() => handleNavClick(link.href)}
@@ -97,6 +146,19 @@ export default function Navbar({
 
           {/* Status + Connect Button + mobile toggle */}
           <div className="flex items-center gap-3">
+            {onToggleTheme && (
+              <button
+                onClick={onToggleTheme}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all"
+                style={{
+                  borderColor: 'rgba(148,163,184,0.35)',
+                  color: themeMode === 'light' ? '#334155' : '#95B2CC',
+                }}
+                title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              >
+                {themeMode === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              </button>
+            )}
 
             {/* ESP32 Connect / Disconnect Button */}
             {isWebSerialSupported ? (
@@ -146,10 +208,10 @@ export default function Navbar({
                 className="label-mono"
                 style={{
                   fontSize: '0.62rem',
-                  color: isSerialConnected ? '#34D399' : '#FBBF24',
+                  color: isSerialConnected ? '#34D399' : '#95B2CC',
                 }}
               >
-                {isSerialConnected ? 'HARDWARE' : 'SIMULATION'}
+                {isSerialConnected ? 'HARDWARE' : 'STANDBY'}
               </span>
             </div>
 
@@ -179,7 +241,7 @@ export default function Navbar({
             style={{ background: 'rgba(8,17,31,0.98)', borderTopColor: 'rgba(42,63,88,0.5)' }}
           >
             <div className="px-4 py-4 space-y-2">
-              {NAV_LINKS.map(link => (
+              {links.map(link => (
                 <button
                   key={link.href}
                   onClick={() => handleNavClick(link.href)}
