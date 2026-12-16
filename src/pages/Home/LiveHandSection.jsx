@@ -1,21 +1,13 @@
 /**
  * pages/Home/LiveHandSection.jsx
  *
- * Displays live 3D patient hand telemetry from the ESP32 flex glove,
- * detected finger movement classification, and repetition counter.
+ * Compact ESP32 hardware connection and calibration bar rendered above
+ * the Guided Ghost-Hand Therapy section.
  */
 
-import HandVisualization from '../../components/hand/HandVisualization';
-import MovementDetector from '../../components/dashboard/MovementDetector';
-import RepCounter from '../../components/dashboard/RepCounter';
-import SectionTitle from '../../components/common/SectionTitle';
 import { Usb, Radio, Sliders } from 'lucide-react';
 
 export default function LiveHandSection({
-  fingers,
-  movement,
-  repCount,
-  resetSession,
   isSerialConnected = false,
   isWebSerialSupported = true,
   packetCount = 0,
@@ -29,16 +21,11 @@ export default function LiveHandSection({
   };
 
   return (
-    <section id="live-hand" className="py-20" style={{ background: '#08111F' }}>
+    <section id="live-hand" className="pt-8 pb-2" style={{ background: '#08111F' }}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <SectionTitle
-          title="LIVE HAND ACTIVITY"
-          subtitle="Real-time 3D monitoring of individual finger bending, movement classification, and repetition tracking."
-        />
-
         {/* Live Hardware Connection & Calibration Bar */}
         <div
-          className="mb-8 p-4 rounded-xl flex flex-col md:flex-row items-center justify-between gap-4"
+          className="p-4 rounded-xl flex flex-col md:flex-row items-center justify-between gap-4"
           style={{
             background: isSerialConnected
               ? 'linear-gradient(90deg, rgba(16,185,129,0.12) 0%, rgba(15,30,48,0.9) 100%)'
@@ -114,32 +101,6 @@ export default function LiveHandSection({
                 {isSerialConnected ? 'Disconnect' : 'Connect ESP32 (USB)'}
               </button>
             )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          {/* Hand visualization panel */}
-          <div
-            className="lg:col-span-1 flex flex-col items-center justify-center gap-4 p-6 rounded-xl"
-            style={{
-              background: '#0F1E30',
-              border: '1px solid #26354A',
-              boxShadow: '0 0 32px rgba(59,130,246,0.06)',
-            }}
-          >
-            <HandVisualization
-              fingers={fingers}
-              isLight={isLight}
-            />
-          </div>
-
-          {/* Right — movement detector + rep counter */}
-          <div className="lg:col-span-2 flex flex-col gap-4">
-            <MovementDetector movement={movement} />
-            <RepCounter
-              repCount={repCount}
-              onReset={resetSession}
-            />
           </div>
         </div>
       </div>

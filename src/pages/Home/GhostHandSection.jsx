@@ -113,7 +113,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
   const phaseInfo = PHASE_LABELS[guidedPhysio.phase] || PHASE_LABELS.IDLE;
 
   return (
-    <section id="ghost-hand" className="py-24" style={{ background: '#08111F' }}>
+    <section id="ghost-hand" className="py-12" style={{ background: '#08111F' }}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionTitle
           title="GUIDED GHOST-HAND THERAPY"
