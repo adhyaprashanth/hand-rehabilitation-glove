@@ -180,19 +180,19 @@ function HumanHandRig({ percentages, isGhost = false, ghostColor = '#06B6D4', is
       applyBoneEuler(b3, MathUtils.lerp(lim.b3[0], lim.b3[1], f), 0, 0);
     });
 
-    // 3. Apply true anatomical CMC opposition + MCP/IP flexion to Thumb
+    // 3. Apply true anatomical CMC opposition + MCP/IP flexion to Right-Hand Thumb
     const tf = currentFlex.current.thumb;
     applyBoneEuler(
       'thumb_01',
       MathUtils.lerp(-0.12, 0.58, tf),
-      MathUtils.lerp(0.0, 0.18, tf),
-      MathUtils.lerp(0.24, -0.46, tf)
+      MathUtils.lerp(0.0, -0.18, tf),
+      MathUtils.lerp(-0.24, 0.46, tf)
     );
     applyBoneEuler(
       'thumb_02',
       MathUtils.lerp(0.15, 0.68, tf),
       0,
-      MathUtils.lerp(0.22, -0.12, tf)
+      MathUtils.lerp(-0.22, 0.12, tf)
     );
     applyBoneEuler('thumb_03', tf * 0.95, 0, 0);
 
@@ -244,7 +244,7 @@ export default function SingleHand3DCanvas({
   isLight = false,
   sharedRotationRef = null,
 }) {
-  const localRot = useRef({ x: 0.12, y: -0.42 });
+  const localRot = useRef({ x: 0.12, y: 0.35 });
   const activeRotRef = sharedRotationRef || localRot;
   const dragRef = useRef(null);
   const [dragging, setDragging] = useState(false);

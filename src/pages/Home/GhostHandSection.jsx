@@ -76,7 +76,7 @@ function getPrescribedGhostPose(elapsedSec, targetIds, targetAngle, holdSeconds)
 }
 
 export default function GhostHandSection({ fingers = [], guidedPhysio, isLight = false }) {
-  const sharedRotRef = useRef({ x: 0.12, y: -0.42 });
+  const sharedRotRef = useRef({ x: 0.12, y: 0.35 });
   const [ghostCycle, setGhostCycle] = useState(() =>
     getPrescribedGhostPose(0, guidedPhysio.activeTargetConfig.fingers, guidedPhysio.prescription.targetAngle, guidedPhysio.prescription.holdSeconds)
   );
@@ -176,10 +176,10 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
               <div className="flex items-center gap-1 mr-1">
                 <Rotate3d className="w-3.5 h-3.5 text-slate-400 mr-1" />
                 {[
-                  { label: '3/4', x: 0.12, y: -0.42 },
-                  { label: 'Side', x: 0.06, y: -1.45 },
+                  { label: '3/4', x: 0.12, y: 0.35 },
+                  { label: 'Side', x: 0.06, y: 1.45 },
                   { label: 'Front', x: 0.05, y: 0 },
-                  { label: 'Top', x: 0.88, y: -0.25 },
+                  { label: 'Top', x: 0.88, y: 0.25 },
                 ].map(p => (
                   <button
                     key={p.label}
