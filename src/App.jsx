@@ -19,9 +19,7 @@ import PatientPastSessions from './components/patient/PatientPastSessions';
 import LiveHandSection from './pages/Home/LiveHandSection';
 import GhostHandSection from './pages/Home/GhostHandSection';
 import PhysioPortalSection from './pages/Home/PhysioPortalSection';
-import SensorReadingsSection from './pages/Home/SensorReadingsSection';
 import GraphSection from './pages/Home/GraphSection';
-import ExercisesSection from './pages/Home/ExercisesSection';
 import CalibrationSection from './pages/Home/CalibrationSection';
 import Footer from './components/layout/Footer';
 import OrbitDeliveryHero from '@/components/ui/orbit-delivery-hero';
@@ -188,11 +186,7 @@ export default function App() {
               isLight={isLight}
             />
 
-            <SensorReadingsSection fingers={fingers} />
-
             <GraphSection history={history} />
-
-            <ExercisesSection />
 
             <CalibrationSection
               systemStatus={systemStatus}

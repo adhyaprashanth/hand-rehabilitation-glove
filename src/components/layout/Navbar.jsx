@@ -11,11 +11,6 @@ import { Menu, X, Radio, Usb, Plug, Sun, Moon } from 'lucide-react';
 
 const PATIENT_LINKS = [
   { label: 'Home',          href: '#home' },
-  { label: 'Live Glove',    href: '#live-hand' },
-  { label: 'Ghost Hand',    href: '#ghost-hand' },
-  { label: 'Sensor Cards',  href: '#sensor-readings' },
-  { label: 'Live Graph',    href: '#graph' },
-  { label: 'Exercise Guide',href: '#exercises' },
   { label: 'Past Sessions', href: '#past-sessions' },
 ];
 

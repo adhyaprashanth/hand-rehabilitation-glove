@@ -15,13 +15,66 @@ const PATIENTS_KEY = 'dexter_physio_patients_v3';
 const RECORDS_KEY = 'dexter_physio_records_v2';
 
 export const PRESCRIPTION_TARGETS = [
-  { id: 'all',    label: 'All Fingers (Hand Flexion)', fingers: ['thumb', 'index', 'middle', 'ring', 'little'] },
-  { id: 'pinch',  label: 'Thumb & Index (Pinch Grip)', fingers: ['thumb', 'index'] },
-  { id: 'thumb',  label: 'Thumb Isolation',            fingers: ['thumb'] },
-  { id: 'index',  label: 'Index Finger Isolation',     fingers: ['index'] },
-  { id: 'middle', label: 'Middle Finger Isolation',    fingers: ['middle'] },
-  { id: 'ring',   label: 'Ring Finger Isolation',      fingers: ['ring'] },
-  { id: 'little', label: 'Little Finger Isolation',    fingers: ['little'] },
+  {
+    id: 'all',
+    label: 'Hand Flexion (All Fingers)',
+    fingers: ['thumb', 'index', 'middle', 'ring', 'little'],
+    description: 'Gently curl all fingers into a fist, then slowly open. Targets flexor tendons & grip.',
+  },
+  {
+    id: 'hand-extension',
+    label: 'Hand Extension (Spread & Open)',
+    fingers: ['thumb', 'index', 'middle', 'ring', 'little'],
+    description: 'Open fingers wide and extend straight from a flexed hold. Strengthens extensors.',
+  },
+  {
+    id: 'pinch',
+    label: 'Pinch Movement (Thumb & Index)',
+    fingers: ['thumb', 'index'],
+    description: 'Bring thumb and index finger together in a precise pinch for fine motor control.',
+  },
+  {
+    id: 'finger-flexion',
+    label: 'Finger Flexion (Sequential Curl)',
+    fingers: ['thumb', 'index', 'middle', 'ring', 'little'],
+    description: 'Curl each finger independently one at a time for isolated tendon conditioning.',
+  },
+  {
+    id: 'finger-extension',
+    label: 'Finger Extension (Sequential Open)',
+    fingers: ['thumb', 'index', 'middle', 'ring', 'little'],
+    description: 'Straighten each finger fully one by one to build dorsal extensor independence.',
+  },
+  {
+    id: 'thumb',
+    label: 'Thumb Isolation',
+    fingers: ['thumb'],
+    description: 'Practice isolated thumb opposition across the palm.',
+  },
+  {
+    id: 'index',
+    label: 'Index Finger Isolation',
+    fingers: ['index'],
+    description: 'Isolated index finger flexion and extension control.',
+  },
+  {
+    id: 'middle',
+    label: 'Middle Finger Isolation',
+    fingers: ['middle'],
+    description: 'Isolated middle finger flexion and extension control.',
+  },
+  {
+    id: 'ring',
+    label: 'Ring Finger Isolation',
+    fingers: ['ring'],
+    description: 'Isolated ring finger flexion and extension control.',
+  },
+  {
+    id: 'little',
+    label: 'Little Finger Isolation',
+    fingers: ['little'],
+    description: 'Isolated little finger flexion and extension control.',
+  },
 ];
 
 const DEFAULT_PATIENTS = [

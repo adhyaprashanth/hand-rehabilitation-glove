@@ -1065,7 +1065,6 @@ function App({ onLoginPatient, onLoginPhysio, theme = "dark", onToggleTheme }) {
   return <div className={`page ${prototype ? "prototype" : ""}`}>
     <header className="site-header">
       <a href="#top" onClick={(e) => { e.preventDefault(); explore(); }} className="wordmark" aria-label="DEXTER home"><svg viewBox="0 0 38 38" aria-hidden="true"><defs><radialGradient id="logo-light" cx="30%" cy="20%"><stop stopColor="#7d9efa" /><stop offset="1" stopColor="#4674e9" /></radialGradient></defs><circle cx="23" cy="15" r="14" fill="url(#logo-light)" /><circle cx="10" cy="27" r="8" fill="#6389f0" /><circle cx="15" cy="8" r="3.5" fill="#b2c7ff" opacity=".45" /></svg><span className="brand-type">DEXTER<small>rehab glove</small></span></a>
-      <nav aria-label="Main navigation">{["How it works", "For clinicians", "Guided care"].map((item) => <button key={item} onClick={() => setStory(item)}>{item}</button>)}</nav>
       <div className="header-login-group">
         {onToggleTheme && (
           <button

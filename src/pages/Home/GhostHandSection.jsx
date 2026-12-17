@@ -33,15 +33,76 @@ const PHASE_LABELS = {
   COMPLETED: { text: 'COMPLETED',      color: '#34D399', bg: 'rgba(52,211,153,0.2)' },
 };
 
-// Smoothly animates the prescribed target exercise cycle on the Ghost Hand
-function getPrescribedGhostPose(elapsedSec, targetIds, targetAngle, holdSeconds) {
+// Smoothly animates the prescribed or selected exercise cycle on the 3D Ghost Hand
+function getPrescribedGhostPose(elapsedSec, targetId, targetIds, targetAngle, holdSeconds) {
   const restPct = 6;
   const peakPct = angleToPercent(targetAngle);
   const rampSec = 1.6;
   const holdDur = Math.max(1, holdSeconds || 3);
+  const order = ['thumb', 'index', 'middle', 'ring', 'little'];
+
+  const safeElapsed = Math.max(0, Number.isFinite(elapsedSec) ? elapsedSec : 0);
+
+  // Sequential single-finger curl ("Finger Flexion") or sequential open ("Finger Extension")
+  if (targetId === 'finger-flexion' || targetId === 'finger-extension') {
+    const isExt = targetId === 'finger-extension';
+    const perFingerSec = 1.8;
+    const totalSeq = perFingerSec * order.length;
+    const t = safeElapsed % totalSeq;
+    const activeIdx = Math.min(order.length - 1, Math.max(0, Math.floor(t / perFingerSec)));
+    const localT = (t % perFingerSec) / perFingerSec;
+    const pulse = Math.sin(localT * Math.PI); // 0 -> 1 -> 0 smooth pulse
+    const targets = {};
+    order.forEach((fid, idx) => {
+      if (isExt) {
+        targets[fid] = idx === activeIdx ? Math.round(peakPct - pulse * (peakPct - restPct)) : peakPct;
+      } else {
+        targets[fid] = idx === activeIdx ? Math.round(restPct + pulse * (peakPct - restPct)) : restPct;
+      }
+    });
+    const activeName = order[activeIdx].charAt(0).toUpperCase() + order[activeIdx].slice(1);
+    return {
+      cueLabel: `${isExt ? 'Extend' : 'Flex'} ${activeName}`,
+      angle: Math.round(((isExt ? (peakPct - pulse * (peakPct - restPct)) : (restPct + pulse * (peakPct - restPct))) / 100) * 90),
+      targets,
+    };
+  }
+
+  // Hand Extension: start flexed -> open wide & hold extended -> relax
+  if (targetId === 'hand-extension') {
+    const totalSec = 0.8 + rampSec + holdDur + rampSec;
+    const t = safeElapsed % totalSec;
+    let curPct = peakPct;
+    let cueLabel = 'Start Flexed';
+    if (t < 0.8) {
+      curPct = peakPct;
+      cueLabel = `Start Flexed (${targetAngle}°)`;
+    } else if (t < 0.8 + rampSec) {
+      const u = (t - 0.8) / rampSec;
+      const ease = u * u * (3 - 2 * u);
+      curPct = peakPct - ease * (peakPct - restPct);
+      cueLabel = 'Extend Fingers Wide (0°)';
+    } else if (t < 0.8 + rampSec + holdDur) {
+      curPct = restPct;
+      const rem = Math.ceil(0.8 + rampSec + holdDur - t);
+      cueLabel = `Hold Extended (${rem}s)`;
+    } else {
+      const u = (t - (0.8 + rampSec + holdDur)) / rampSec;
+      const ease = u * u * (3 - 2 * u);
+      curPct = restPct + ease * (peakPct - restPct);
+      cueLabel = 'Relax Gently';
+    }
+    const rounded = Math.round(curPct);
+    return {
+      cueLabel,
+      angle: Math.round((rounded / 100) * 90),
+      targets: { thumb: rounded, index: rounded, middle: rounded, ring: rounded, little: rounded },
+    };
+  }
+
+  // Standard flexion hold cycle (Hand Flexion, Pinch Movement, Single-Finger Isolation)
   const totalSec = 0.8 + rampSec + holdDur + rampSec;
   const t = elapsedSec % totalSec;
-
   let curPct = restPct;
   let cueLabel = 'Ready';
   if (t < 0.8) {
@@ -83,7 +144,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
   const isCustomMode = guidedPhysio.exerciseMode === 'custom';
 
   const [ghostCycle, setGhostCycle] = useState(() =>
-    getPrescribedGhostPose(0, guidedPhysio.activeTargetConfig.fingers, activeEx.targetAngle, activeEx.holdSeconds)
+    getPrescribedGhostPose(0, activeEx.targetId, guidedPhysio.activeTargetConfig.fingers, activeEx.targetAngle, activeEx.holdSeconds)
   );
 
   // Continuous Ghost Hand exercise demonstration matched to active mode (Therapist Prescribed or Custom)
@@ -94,6 +155,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
       setGhostCycle(
         getPrescribedGhostPose(
           (now - start) / 1000,
+          activeEx.targetId,
           guidedPhysio.activeTargetConfig.fingers,
           activeEx.targetAngle,
           activeEx.holdSeconds
@@ -103,7 +165,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [guidedPhysio.activeTargetConfig.fingers, activeEx.targetAngle, activeEx.holdSeconds]);
+  }, [activeEx.targetId, guidedPhysio.activeTargetConfig.fingers, activeEx.targetAngle, activeEx.holdSeconds]);
 
   const handleModeChange = (mode) => {
     if (guidedPhysio.guidedActive) {
@@ -232,6 +294,11 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
                   {' · '}Required Reps: <span className="text-emerald-400 font-mono font-semibold">{guidedPhysio.guidedReps}/{activeEx.repsTarget}</span>
                   {' · '}Hold Time: <span className="text-slate-200 font-mono">{activeEx.holdSeconds}s</span>
                 </p>
+                {guidedPhysio.activeTargetConfig.description && (
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {guidedPhysio.activeTargetConfig.description}
+                  </p>
+                )}
               </div>
             </div>
 
