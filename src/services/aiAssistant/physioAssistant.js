@@ -37,10 +37,10 @@ function buildSystemInstruction(ctx) {
   const fingerSummary = summarizeFingers(ctx.fingers);
 
   return [
-    'You are Dexter, a friendly, concise, and encouraging physiotherapy exercise assistant for a wearable IoT hand rehabilitation glove.',
-    'Keep answers short (2-4 sentences or concise bullet points) so they sound natural when read aloud by Text-to-Speech.',
-    'Avoid markdown tables or heavy formatting that sounds awkward when spoken.',
-    'Never diagnose medical conditions. If the user reports sharp pain, numbness, or swelling, advise stopping the exercise immediately and consulting their physiotherapist.',
+    'You are Dexter, a direct physiotherapy guide for a hand rehab glove.',
+    'Answer strictly in 1 to 2 short, crisp sentences (under 30 words total).',
+    'Get straight to the answer with zero filler, zero greetings, and no markdown formatting.',
+    'If the user reports sharp pain, numbness, or swelling, tell them to stop immediately and consult their physiotherapist.',
     '',
     'LIVE PATIENT CONTEXT:',
     `- Active Exercise: ${exerciseName}`,
@@ -58,7 +58,6 @@ function buildSystemInstruction(ctx) {
 export function generateLocalPhysioReply(userText, ctx = {}) {
   const q = (userText || '').toLowerCase();
   const exerciseName = ctx.exerciseLabel || 'Hand Flexion (All Fingers)';
-  const exerciseDesc = ctx.exerciseDescription || 'Curl your fingers smoothly toward the target angle and release slowly.';
   const targetAngle = ctx.targetAngle ?? 70;
   const requiredReps = ctx.requiredReps ?? 5;
   const completedReps = ctx.completedReps ?? 0;
@@ -66,45 +65,45 @@ export function generateLocalPhysioReply(userText, ctx = {}) {
 
   // Pain / safety
   if (/(pain|hurt|ache|sharp|numb|tingl|swell|sore|discomfort)/.test(q)) {
-    return 'Please stop the exercise right away if you feel sharp pain, numbness, or tingling. Mild stretching is normal, but never force a joint past comfortable range—rest your hand flat and check in with your physiotherapist before continuing.';
+    return 'Stop immediately if you feel sharp pain, numbness, or swelling, and check with your physiotherapist.';
   }
 
   // ESP32 / connection
   if (/(esp32|connect|usb|serial|glove|disconnect|cable|port|bluetooth)/.test(q)) {
     if (ctx.isSerialConnected) {
-      return `Your ESP32 glove is already connected and streaming live angles (${summarizeFingers(ctx.fingers)}). If readings look off, try recalibrating Flat (0°) and Bent (90°) in the Calibration section below.`;
+      return `Your ESP32 glove is connected (${summarizeFingers(ctx.fingers)}). Use Calibration below if angles need adjusting.`;
     }
-    return 'To connect your ESP32 glove, plug it into your computer with a USB data cable, use Chrome or Edge, and click "Connect ESP32 (USB)" at the top. Select your USB Serial port in the popup and live finger angles will start streaming.';
+    return 'Plug the ESP32 in via USB, click "Connect ESP32 (USB)" in Chrome or Edge, and pick your serial port.';
   }
 
   // Rep counting / calibration / sensor issues
   if (/(rep|count|not working|calibrate|calibration|zero|stuck|accurate|accuracy|sensor|flex)/.test(q)) {
-    return `For a rep to count in Guided Mode, press "Start Guided Exercise", bend past ${Math.max(15, targetAngle - 10)}° to reach your ${targetAngle}° target, hold steady for ${holdSeconds} seconds, and then relax your hand back down. If the 3D hand doesn't match your real hand, scroll to Calibration and set Flat (0°) and Bent (90°).`;
+    return `Click "Start Guided Exercise", bend past ${Math.max(15, targetAngle - 10)}°, hold ${holdSeconds}s, and release. If angles look off, set Flat (0°) and Bent (90°) in Calibration.`;
   }
 
   // Ghost hand / how to use
   if (/(ghost|3d|blue hand|left hand|right hand|angle|rotate|camera)/.test(q)) {
-    return 'The translucent blue Ghost Hand on the left demonstrates the target movement prescribed for you, while the 3D hand on the right mirrors your live glove sensors. You can drag either 3D hand to inspect finger bending from any angle, or use the 3/4, Side, Front, and Top buttons.';
+    return 'Match your right 3D hand to the blue Ghost Hand target on the left; drag either hand to inspect angles.';
   }
 
   // Specific exercises
   if (/(pinch)/.test(q)) {
-    return `For Pinch Movement, bring your thumb and index finger tips together smoothly toward ${targetAngle}°, hold for ${holdSeconds} seconds, and release slowly. Keep your middle, ring, and little fingers relaxed.`;
+    return `Bring thumb and index tips together to ${targetAngle}°, hold ${holdSeconds}s, and release slowly.`;
   }
   if (/(extension|spread|open)/.test(q)) {
-    return `For extension exercises, start with your fingers gently curled, then open and straighten them as wide as comfortable toward 0° and hold for ${holdSeconds} seconds. Avoid locking your knuckles forcefully.`;
+    return `Start curled, open fingers wide toward 0°, and hold ${holdSeconds}s without locking joints.`;
   }
   if (/(sequential|one by one|isolation|thumb|index|middle|ring|little)/.test(q)) {
-    return `Keep your wrist relaxed and move only the target finger smoothly toward ${targetAngle}°, letting the other fingers rest naturally. Controlled, slow movement builds better tendon control than speed.`;
+    return `Keep your wrist relaxed and bend only the target finger slowly to ${targetAngle}°.`;
   }
 
   // How to do current exercise / instructions
   if (/(how|do i|start|guide|instruct|what should|explain|current|exercise|stiff|warm)/.test(q)) {
-    return `You currently have "${exerciseName}" selected (${completedReps} of ${requiredReps} reps done). ${exerciseDesc} Aim for ${targetAngle}°, hold for ${holdSeconds} seconds when reached, and release slowly. Press "Start Guided Exercise" whenever you are ready.`;
+    return `For ${exerciseName}: bend to ${targetAngle}°, hold ${holdSeconds}s, then release slowly (${completedReps}/${requiredReps} reps done).`;
   }
 
   // Default helpful response with live context
-  return `Right now you're set up for "${exerciseName}" at a ${targetAngle}° target for ${requiredReps} reps (${holdSeconds}s hold). ${ctx.isSerialConnected ? 'Your glove is connected and ready.' : 'Connect your ESP32 glove via USB or ask me how to perform this exercise, calibrate sensors, or troubleshoot reps.'}`;
+  return `${exerciseName}: target ${targetAngle}°, hold ${holdSeconds}s, ${completedReps}/${requiredReps} reps done. ${ctx.isSerialConnected ? 'Glove connected.' : 'Connect ESP32 via USB to start.'}`;
 }
 
 /**
@@ -143,8 +142,8 @@ export async function askPhysioAssistant({ message, history = [], context = {} }
         system_instruction: { parts: [{ text: systemInstruction }] },
         contents,
         generationConfig: {
-          temperature: 0.5,
-          maxOutputTokens: 260,
+          temperature: 0.35,
+          maxOutputTokens: 110,
         },
       }),
     });
@@ -239,8 +238,8 @@ export async function askPhysioAssistantAudio({
         system_instruction: { parts: [{ text: systemInstruction }] },
         contents,
         generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 320,
+          temperature: 0.35,
+          maxOutputTokens: 180,
           responseMimeType: 'application/json',
         },
       }),
