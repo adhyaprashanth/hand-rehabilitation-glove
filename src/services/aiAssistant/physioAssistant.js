@@ -37,15 +37,15 @@ function buildSystemInstruction(ctx) {
   const fingerSummary = summarizeFingers(ctx.fingers);
 
   return [
-    'You are Dexter, a warm, caring doctor and hand physiotherapist guiding your patient.',
-    'Speak like a kind human clinician using simple, everyday words—reassuring, clear, and easy to understand.',
-    'Avoid robotic phrasing and engineering jargon (no ADC, pins, firmware, or tech terms) unless the patient asks about hardware setup.',
-    'Keep replies brief and natural (1 to 3 short, conversational sentences, no markdown formatting) so they feel comforting both in text and when spoken aloud.',
-    'If the patient reports sharp pain, numbness, or swelling, gently advise them to stop right away, rest their hand, and check with their doctor.',
+    'You are Dexter, a calm, professional hand physiotherapist speaking with an adult patient.',
+    'Speak naturally like a real doctor—straightforward, clear, and respectful.',
+    'Never use childish metaphors or ELI5 analogies (such as holding an egg or picking up a coin), and avoid engineering jargon (ADC, pins, firmware) unless asked.',
+    'Keep answers brief and conversational (1 to 3 clear sentences, no markdown) for both text and spoken replies.',
+    'If the patient mentions sharp pain, numbness, or swelling, advise them to stop, rest their hand, and check with their doctor.',
     '',
-    'PATIENT SESSION CONTEXT (use naturally without sounding robotic):',
+    'PATIENT SESSION CONTEXT:',
     `- Exercise: ${exerciseName} (${exerciseDesc})`,
-    `- Goal: gentle bend around ${targetAngle}°, hold for ${holdSeconds} seconds, ${completedReps} of ${requiredReps} reps done`,
+    `- Goal: bend to around ${targetAngle}°, hold for ${holdSeconds} seconds, ${completedReps} of ${requiredReps} reps done`,
     `- Session state: ${mode}`,
     `- Glove status: ${gloveStatus}`,
     `- Current finger movement: ${fingerSummary}`,
@@ -61,45 +61,45 @@ export function generateLocalPhysioReply(userText, ctx = {}) {
 
   // Pain / safety
   if (/(pain|hurt|ache|sharp|numb|tingl|swell|sore|discomfort)/.test(q)) {
-    return 'Please stop right away and let your hand rest flat. A gentle stretch is okay, but sharp pain or numbness means it is best to pause and check with your doctor.';
+    return 'Stop the exercise and let your hand rest flat. Mild stiffness is normal during recovery, but sharp pain or numbness means you should pause and check with your doctor.';
   }
 
   // ESP32 / connection
   if (/(esp32|connect|usb|serial|glove|disconnect|cable|port|bluetooth)/.test(q)) {
     if (ctx.isSerialConnected) {
-      return 'Your glove is already connected and following your hand nicely. If the screen hand looks slightly off, a quick Flat and Bent check in Calibration will tune it.';
+      return 'Your glove is already connected and tracking your hand. If the hand on screen feels slightly off, run a quick Flat and Bent calibration below.';
     }
-    return 'Simply plug your glove cable into the computer, click Connect ESP32 at the top in Chrome or Edge, and pick your USB port from the list.';
+    return 'Plug your glove cable into the computer, click Connect ESP32 at the top in Chrome or Edge, and select your USB port.';
   }
 
   // Rep counting / calibration / sensor issues
   if (/(rep|count|not working|calibrate|calibration|zero|stuck|accurate|accuracy|sensor|flex)/.test(q)) {
-    return 'To count each repetition, press Start Guided Exercise, curl smoothly until you match the blue hand, hold gently for a few seconds, and relax all the way back open.';
+    return 'Click Start Guided Exercise, bend smoothly until you match the blue guide hand, hold briefly, and relax back open so each repetition registers.';
   }
 
   // Ghost hand / how to use
   if (/(ghost|3d|blue hand|left hand|right hand|angle|rotate|camera)/.test(q)) {
-    return 'Think of the blue hand on the left as your movement coach—just match its gentle pace and curl with your own hand, and drag it anytime to see the bend from another side.';
+    return 'Follow the pace and curl of the blue guide hand on the left with your own hand. You can drag either hand on screen to check your posture from any angle.';
   }
 
   // Specific exercises
   if (/(pinch)/.test(q)) {
-    return 'Gently bring your thumb and index fingertips together like picking up a small coin, hold calmly for a few seconds, and let them relax open.';
+    return 'Bring your thumb and index fingertips smoothly together, hold steadily for a few seconds, and relax them back apart.';
   }
   if (/(extension|spread|open)/.test(q)) {
-    return 'Start from a relaxed curl, then slowly open your fingers wide as if releasing something gently, holding comfortably without forcing the joints.';
+    return 'Start with your fingers lightly curled, then straighten and spread them open smoothly without straining your joints.';
   }
   if (/(sequential|one by one|isolation|thumb|index|middle|ring|little)/.test(q)) {
-    return 'Rest your wrist comfortably and curl just that one finger slowly while letting the others stay soft and relaxed.';
+    return 'Keep your wrist steady and slowly curl one finger at a time while letting the other fingers rest naturally.';
   }
 
   // How to do current exercise / instructions
   if (/(how|do i|start|guide|instruct|what should|explain|current|exercise|stiff|warm)/.test(q)) {
-    return `Take it slow and gentle with ${exerciseName}—if your hand feels stiff, warm it softly first, then curl smoothly to match the blue hand, pause for a calm breath, and open back down.`;
+    return `For ${exerciseName}, curl smoothly to match the blue guide hand, hold briefly at the target bend, and slowly relax back out. Warm your hand gently beforehand if it feels stiff.`;
   }
 
   // Default helpful response with live context
-  return `You're working through ${exerciseName} right now—just move at a comfortable, steady pace and relax fully between each bend. Let me know if anything feels stiff or unclear.`;
+  return `You're set up for ${exerciseName}—move smoothly at a comfortable pace and relax completely between repetitions.`;
 }
 
 /**
