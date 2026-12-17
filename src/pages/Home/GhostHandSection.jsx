@@ -23,6 +23,9 @@ import {
   Rotate3d,
   Stethoscope,
   Sliders,
+  BellRing,
+  BellOff,
+  AlertTriangle,
 } from 'lucide-react';
 
 const PHASE_LABELS = {
@@ -323,6 +326,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
               </div>
 
               <button
+                type="button"
                 onClick={() => guidedPhysio.setVoiceEnabled(v => !v)}
                 className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-all"
                 style={{
@@ -333,6 +337,20 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
               >
                 {guidedPhysio.voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
                 <span>{guidedPhysio.voiceEnabled ? 'Voice ON' : 'Voice Muted'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => guidedPhysio.setAlertsEnabled(v => !v)}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-all"
+                style={{
+                  background: guidedPhysio.alertsEnabled ? 'rgba(245,158,11,0.16)' : 'transparent',
+                  borderColor: guidedPhysio.alertsEnabled ? 'rgba(245,158,11,0.55)' : '#2A3F58',
+                  color: guidedPhysio.alertsEnabled ? '#FCD34D' : '#7090B0',
+                }}
+              >
+                {guidedPhysio.alertsEnabled ? <BellRing className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+                <span>{guidedPhysio.alertsEnabled ? 'Alerts ON' : 'Alerts OFF'}</span>
               </button>
 
               <button
@@ -449,6 +467,37 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
               </span>
             )}
           </div>
+
+          {/* Real-Time Form Alert Banner (when Alerts ON) */}
+          {guidedPhysio.alertsEnabled && (
+            <div
+              className="px-3.5 py-2 rounded-lg flex items-center gap-2 text-xs transition-all"
+              style={{
+                background: guidedPhysio.activeAlert
+                  ? 'rgba(245,158,11,0.14)'
+                  : 'rgba(16,185,129,0.12)',
+                border: guidedPhysio.activeAlert
+                  ? '1px solid rgba(245,158,11,0.45)'
+                  : '1px solid rgba(16,185,129,0.35)',
+              }}
+            >
+              {guidedPhysio.activeAlert ? (
+                <>
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                  <span className="font-mono text-[11px] text-amber-300 uppercase">Alert:</span>
+                  <span className="text-amber-100 font-medium">{guidedPhysio.activeAlert.message}</span>
+                </>
+              ) : (
+                <>
+                  <BellRing className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                  <span className="font-mono text-[11px] text-emerald-300 uppercase">Alerts ON:</span>
+                  <span className="text-emerald-100 font-medium">
+                    Monitoring finger alignment — I’ll warn you if you bend the wrong finger or need to bend more.
+                  </span>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 50 / 50 Split Screen: Left = Exercise to Be Done | Right = What Is Being Done */}

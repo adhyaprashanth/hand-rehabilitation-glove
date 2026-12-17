@@ -22,6 +22,7 @@ import PhysioPortalSection from './pages/Home/PhysioPortalSection';
 import GraphSection from './pages/Home/GraphSection';
 import CalibrationSection from './pages/Home/CalibrationSection';
 import Footer from './components/layout/Footer';
+import PhysioVoiceAssistant from './components/assistant/PhysioVoiceAssistant';
 import OrbitDeliveryHero from '@/components/ui/orbit-delivery-hero';
 import KineticGrid from '@/components/ui/kinetic-grid';
 
@@ -176,6 +177,14 @@ export default function App() {
               packetCount={packetCount}
               onConnectESP32={connectESP32}
               onDisconnectESP32={disconnectESP32}
+              isLight={isLight}
+            />
+
+            {/* Inline Dexter AI Voice & Text Guide */}
+            <PhysioVoiceAssistant
+              guidedPhysio={guidedPhysio}
+              fingers={fingers}
+              isSerialConnected={isSerialConnected}
               isLight={isLight}
             />
 

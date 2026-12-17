@@ -143,6 +143,8 @@ export function useGuidedPhysio(fingers = []) {
 
   const [ghostEnabled, setGhostEnabled] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const [activeAlert, setActiveAlert] = useState(null);
   const [guidedActive, setGuidedActive] = useState(false);
 
   // Guided state machine: 'IDLE' | 'BENDING' | 'HOLDING' | 'RELEASE' | 'COMPLETED'
@@ -160,6 +162,8 @@ export function useGuidedPhysio(fingers = []) {
   const sessionSavedRef = useRef(false);
   const guidedRepsRef = useRef(0);
   const voiceEnabledRef = useRef(voiceEnabled);
+  const lastAlertSpokenAtRef = useRef(0);
+  const lastAlertTypeRef = useRef('');
 
   useEffect(() => {
     voiceEnabledRef.current = voiceEnabled;
@@ -374,6 +378,78 @@ export function useGuidedPhysio(fingers = []) {
     }
   }, [guidedActive, currentTargetAngle, activeExercise, clearHoldTimer, say, saveSessionRecord]);
 
+  // Live Coaching Alerts (wrong finger, bend more, hold drop, extend wider, slow release)
+  useEffect(() => {
+    if (!alertsEnabled) {
+      setActiveAlert(null);
+      return;
+    }
+
+    const fingerAngles = (fingers || []).map((f) => ({
+      id: f.id,
+      label: f.name || (f.id.charAt(0).toUpperCase() + f.id.slice(1)),
+      angle: percentToAngle(f.percent || 0),
+    }));
+    const targetIds = activeTargetConfig.fingers || [];
+    const target = activeExercise.targetAngle ?? 70;
+    const reachThreshold = Math.max(15, target - 10);
+    const releaseThreshold = Math.min(25, Math.round(target * 0.35));
+    const maxAnyAngle = fingerAngles.reduce((m, f) => Math.max(m, f.angle), 0);
+
+    // Evaluate wrong-finger bending when exercise targets specific fingers (e.g. Pinch or single-finger isolation)
+    const nonTargetBent = fingerAngles
+      .filter((f) => !targetIds.includes(f.id))
+      .sort((a, b) => b.angle - a.angle);
+
+    let nextAlert = null;
+    if (nonTargetBent.length > 0 && nonTargetBent[0].angle >= 28 && nonTargetBent[0].angle > currentTargetAngle + 8) {
+      const wrong = nonTargetBent[0];
+      const expectedText = targetIds.map((id) => id.charAt(0).toUpperCase() + id.slice(1)).join(' & ');
+      nextAlert = {
+        type: 'wrong-finger',
+        message: `Wrong finger! You're bending your ${wrong.label} (${wrong.angle}°). Focus on ${expectedText}.`,
+      };
+    } else if (activeExercise.targetId === 'hand-extension' || activeExercise.targetId === 'finger-extension') {
+      if ((guidedActive || maxAnyAngle > 15) && currentTargetAngle > 32) {
+        nextAlert = {
+          type: 'open-more',
+          message: `Open wider — straighten your fingers out toward 0° (currently ${currentTargetAngle}°).`,
+        };
+      }
+    } else if (phaseRef.current === 'HOLDING' && currentTargetAngle < reachThreshold - 8) {
+      nextAlert = {
+        type: 'hold-drop',
+        message: `Hold dropped! Bend a little more to maintain ${target}°.`,
+      };
+    } else if (phaseRef.current === 'RELEASE' && currentTargetAngle > releaseThreshold + 14) {
+      nextAlert = {
+        type: 'release-more',
+        message: 'Slowly open and relax your fingers back to flat.',
+      };
+    } else if ((guidedActive && phaseRef.current === 'BENDING') || (!guidedActive && maxAnyAngle > 8)) {
+      if (currentTargetAngle < reachThreshold) {
+        nextAlert = {
+          type: 'bend-more',
+          message: `Bend more — currently at ${currentTargetAngle}°, target is ${target}°.`,
+        };
+      }
+    }
+
+    setActiveAlert(nextAlert);
+
+    if (nextAlert && voiceEnabledRef.current) {
+      const now = Date.now();
+      const cooldownMs = nextAlert.type !== lastAlertTypeRef.current ? 2400 : 4500;
+      const avoidCountdownClash = phaseRef.current === 'HOLDING' && nextAlert.type !== 'hold-drop';
+      if (!avoidCountdownClash && now - lastAlertSpokenAtRef.current >= cooldownMs) {
+        lastAlertSpokenAtRef.current = now;
+        lastAlertTypeRef.current = nextAlert.type;
+        setVoiceCaption(nextAlert.message);
+        speakInstruction(nextAlert.message, { enabled: true, interrupt: false });
+      }
+    }
+  }, [alertsEnabled, fingers, activeTargetConfig, activeExercise, currentTargetAngle, guidedActive]);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -410,6 +486,9 @@ export function useGuidedPhysio(fingers = []) {
     ghostTargets,
     voiceEnabled,
     setVoiceEnabled,
+    alertsEnabled,
+    setAlertsEnabled,
+    activeAlert,
     guidedActive,
     phase,
     holdRemaining,
