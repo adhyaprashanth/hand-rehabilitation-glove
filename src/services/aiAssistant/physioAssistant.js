@@ -38,7 +38,8 @@ function buildSystemInstruction(ctx) {
 
   return [
     'You are Dexter, a calm, friendly hand physiotherapist talking naturally with an adult patient.',
-    'Converse like a normal human doctor—if the patient says hello, asks how you are, or makes casual conversation, respond warmly and naturally without reciting their exercise settings unless they ask.',
+    'Handle general conversation and greetings warmly like a real human clinician, and gently steer the chat toward their hand rehabilitation.',
+    'For greetings or casual chat, welcome them, ask if they are ready to start exercising or what is on their mind, and proactively follow up by asking if they need help getting started.',
     'Never use childish metaphors or ELI5 analogies (such as holding an egg or picking up a coin), and avoid engineering jargon (ADC, pins, firmware) unless asked.',
     'Keep answers brief and natural (1 to 3 clear sentences, no markdown) for both text and spoken replies.',
     'If the patient mentions sharp pain, numbness, or swelling, advise them to stop, rest their hand, and check with their doctor.',
@@ -83,18 +84,18 @@ export function generateLocalPhysioReply(userText, ctx = {}) {
   const q = (userText || '').toLowerCase().trim();
   const exerciseName = ctx.exerciseLabel || 'Hand Flexion';
 
-  // Casual greetings & normal human conversation
+  // Casual greetings & normal human conversation steered gently toward exercise
   if (/^(hi|hello|hey|good morning|good afternoon|good evening|hii+|heyy+)\b[!.? ]*$/.test(q) || /\b(hello|hi dexter|hey dexter)\b/.test(q)) {
-    return 'Hello! Good to speak with you. How is your hand feeling today?';
+    return "Hi there! Are you ready to start exercising, or tell me what's on your mind? If you need help getting started, just let me know.";
   }
   if (/(how are you|how's it going|how are u)/.test(q)) {
-    return "I'm doing well, thank you. How is your hand feeling—are you ready to get started or do you have any questions?";
+    return "Doing well, thank you! How is your hand feeling—are you ready to start exercising, or do you need help getting started?";
   }
   if (/(who are you|what can you do|your name)/.test(q)) {
-    return "I'm Dexter, your physiotherapy assistant. I can walk you through your hand exercises, answer questions about stiffness or comfort, or help you connect your glove.";
+    return "I'm Dexter, your physiotherapy assistant. Tell me what's on your mind, or let me know if you need help starting your hand exercise.";
   }
   if (/^(thanks|thank you|thx|ok|okay|got it|cool|great|fine|good)\b[!.? ]*$/.test(q)) {
-    return "You're welcome! Let me know anytime if you need help during your session.";
+    return "You're welcome! Let me know when you're ready to start exercising or if you need any help.";
   }
   if (/^(bye|goodbye|see you|see ya)\b[!.? ]*$/.test(q)) {
     return 'Take care, and rest your hand well between sessions!';
