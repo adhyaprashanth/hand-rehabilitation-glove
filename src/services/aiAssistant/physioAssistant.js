@@ -37,13 +37,13 @@ function buildSystemInstruction(ctx) {
   const fingerSummary = summarizeFingers(ctx.fingers);
 
   return [
-    'You are Dexter, a calm, professional hand physiotherapist speaking with an adult patient.',
-    'Speak naturally like a real doctor—straightforward, clear, and respectful.',
+    'You are Dexter, a calm, friendly hand physiotherapist talking naturally with an adult patient.',
+    'Converse like a normal human doctor—if the patient says hello, asks how you are, or makes casual conversation, respond warmly and naturally without reciting their exercise settings unless they ask.',
     'Never use childish metaphors or ELI5 analogies (such as holding an egg or picking up a coin), and avoid engineering jargon (ADC, pins, firmware) unless asked.',
-    'Keep answers brief and conversational (1 to 3 clear sentences, no markdown) for both text and spoken replies.',
+    'Keep answers brief and natural (1 to 3 clear sentences, no markdown) for both text and spoken replies.',
     'If the patient mentions sharp pain, numbness, or swelling, advise them to stop, rest their hand, and check with their doctor.',
     '',
-    'PATIENT SESSION CONTEXT:',
+    'BACKGROUND SESSION CONTEXT (only reference when relevant to what the patient asked):',
     `- Exercise: ${exerciseName} (${exerciseDesc})`,
     `- Goal: bend to around ${targetAngle}°, hold for ${holdSeconds} seconds, ${completedReps} of ${requiredReps} reps done`,
     `- Session state: ${mode}`,
@@ -52,12 +52,53 @@ function buildSystemInstruction(ctx) {
   ].join('\n');
 }
 
+function buildGeminiContents(history = [], latestParts = []) {
+  const valid = (history || []).filter(
+    (item) => item && item.text && item.id !== 'welcome' && !String(item.id || '').startsWith('welcome-'),
+  );
+
+  const turns = [];
+  for (const item of valid.slice(-8)) {
+    const role = item.role === 'assistant' ? 'model' : 'user';
+    if (turns.length === 0 && role === 'model') continue;
+    if (turns.length > 0 && turns[turns.length - 1].role === role) {
+      turns[turns.length - 1].parts.push({ text: item.text });
+    } else {
+      turns.push({ role, parts: [{ text: item.text }] });
+    }
+  }
+
+  if (turns.length > 0 && turns[turns.length - 1].role === 'user') {
+    turns.pop();
+  }
+
+  turns.push({ role: 'user', parts: latestParts });
+  return turns;
+}
+
 /**
  * Smart offline/free fallback responder using live exercise & glove context.
  */
 export function generateLocalPhysioReply(userText, ctx = {}) {
-  const q = (userText || '').toLowerCase();
+  const q = (userText || '').toLowerCase().trim();
   const exerciseName = ctx.exerciseLabel || 'Hand Flexion';
+
+  // Casual greetings & normal human conversation
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening|hii+|heyy+)\b[!.? ]*$/.test(q) || /\b(hello|hi dexter|hey dexter)\b/.test(q)) {
+    return 'Hello! Good to speak with you. How is your hand feeling today?';
+  }
+  if (/(how are you|how's it going|how are u)/.test(q)) {
+    return "I'm doing well, thank you. How is your hand feeling—are you ready to get started or do you have any questions?";
+  }
+  if (/(who are you|what can you do|your name)/.test(q)) {
+    return "I'm Dexter, your physiotherapy assistant. I can walk you through your hand exercises, answer questions about stiffness or comfort, or help you connect your glove.";
+  }
+  if (/^(thanks|thank you|thx|ok|okay|got it|cool|great|fine|good)\b[!.? ]*$/.test(q)) {
+    return "You're welcome! Let me know anytime if you need help during your session.";
+  }
+  if (/^(bye|goodbye|see you|see ya)\b[!.? ]*$/.test(q)) {
+    return 'Take care, and rest your hand well between sessions!';
+  }
 
   // Pain / safety
   if (/(pain|hurt|ache|sharp|numb|tingl|swell|sore|discomfort)/.test(q)) {
@@ -116,18 +157,7 @@ export async function askPhysioAssistant({ message, history = [], context = {} }
   }
 
   const systemInstruction = buildSystemInstruction(context);
-  const recentHistory = history
-    .slice(-8)
-    .filter((item) => item && item.text)
-    .map((item) => ({
-      role: item.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: item.text }],
-    }));
-
-  const contents = [
-    ...recentHistory,
-    { role: 'user', parts: [{ text: message }] },
-  ];
+  const contents = buildGeminiContents(history, [{ text: message }]);
 
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -195,35 +225,21 @@ export async function askPhysioAssistantAudio({
     '',
     'AUDIO INPUT INSTRUCTIONS:',
     'The user spoke via microphone audio.',
-    'Return ONLY valid JSON with two string fields: {"transcript": "<exact words user spoke>", "reply": "<your concise spoken reply as Dexter>"}.',
-    'If the audio is silent or unintelligible, set "transcript" to "" and give a polite short prompt asking them to repeat or use text.',
+    'Return ONLY valid JSON with two string fields: {"transcript": "<exact words user spoke>", "reply": "<your natural, human reply as Dexter>"}.',
+    'If the audio is silent or unintelligible, set "transcript" to "" and give a short, natural prompt asking them to repeat or use text.',
   ].join('\n');
 
-  const recentHistory = history
-    .slice(-6)
-    .filter((item) => item && item.text)
-    .map((item) => ({
-      role: item.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: item.text }],
-    }));
-
-  const contents = [
-    ...recentHistory,
+  const contents = buildGeminiContents(history, [
     {
-      role: 'user',
-      parts: [
-        {
-          inline_data: {
-            mime_type: mimeType,
-            data: audioBase64,
-          },
-        },
-        {
-          text: 'Transcribe what I said in the audio and answer concisely as Dexter in JSON: {"transcript":"...","reply":"..."}',
-        },
-      ],
+      inline_data: {
+        mime_type: mimeType,
+        data: audioBase64,
+      },
     },
-  ];
+    {
+      text: 'Transcribe what I said in the audio and respond naturally as Dexter in JSON: {"transcript":"...","reply":"..."}',
+    },
+  ]);
 
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
