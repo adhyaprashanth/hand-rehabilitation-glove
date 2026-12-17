@@ -80,6 +80,14 @@ export function useGuidedPhysio(fingers = []) {
     };
   });
 
+  const [exerciseMode, setExerciseMode] = useState('prescribed'); // 'prescribed' | 'custom'
+  const [customPrescription, setCustomPrescription] = useState({
+    targetId: 'pinch',
+    targetAngle: 65,
+    repsTarget: 5,
+    holdSeconds: 3,
+  });
+
   const [ghostEnabled, setGhostEnabled] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [guidedActive, setGuidedActive] = useState(false);
@@ -109,9 +117,14 @@ export function useGuidedPhysio(fingers = []) {
     [patients, selectedPatientId]
   );
 
+  const activeExercise = useMemo(
+    () => (exerciseMode === 'custom' ? customPrescription : prescription),
+    [exerciseMode, customPrescription, prescription]
+  );
+
   const activeTargetConfig = useMemo(
-    () => PRESCRIPTION_TARGETS.find(t => t.id === prescription.targetId) || PRESCRIPTION_TARGETS[0],
-    [prescription.targetId]
+    () => PRESCRIPTION_TARGETS.find(t => t.id === activeExercise.targetId) || PRESCRIPTION_TARGETS[0],
+    [activeExercise.targetId]
   );
 
   // Persist patients, records & active prescription
@@ -149,7 +162,7 @@ export function useGuidedPhysio(fingers = []) {
 
   // Ghost Hand target percentages per finger
   const ghostTargets = useMemo(() => {
-    const targetPct = angleToPercent(prescription.targetAngle);
+    const targetPct = angleToPercent(activeExercise.targetAngle);
     return {
       thumb:  activeTargetConfig.fingers.includes('thumb')  ? targetPct : 10,
       index:  activeTargetConfig.fingers.includes('index')  ? targetPct : 10,
@@ -157,7 +170,7 @@ export function useGuidedPhysio(fingers = []) {
       ring:   activeTargetConfig.fingers.includes('ring')   ? targetPct : 10,
       little: activeTargetConfig.fingers.includes('little') ? targetPct : 10,
     };
-  }, [prescription.targetAngle, activeTargetConfig]);
+  }, [activeExercise.targetAngle, activeTargetConfig]);
 
   const saveSessionRecord = useCallback((completedRepsCount, statusOverride) => {
     if (sessionSavedRef.current) return null;
@@ -170,7 +183,7 @@ export function useGuidedPhysio(fingers = []) {
 
     const accuracy = repAccuraciesRef.current.length > 0
       ? Math.round(repAccuraciesRef.current.reduce((a, b) => a + b, 0) / repAccuraciesRef.current.length)
-      : Math.max(0, Math.min(100, Math.round(100 - Math.abs(prescription.targetAngle - avgAngle))));
+      : Math.max(0, Math.min(100, Math.round(100 - Math.abs(activeExercise.targetAngle - avgAngle))));
 
     const now = new Date();
     const newRecord = {
@@ -180,18 +193,18 @@ export function useGuidedPhysio(fingers = []) {
       date: now.toISOString().slice(0, 10),
       time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       exercise: activeTargetConfig.label,
-      targetAngle: prescription.targetAngle,
-      holdSeconds: prescription.holdSeconds,
-      repsTarget: prescription.repsTarget,
+      targetAngle: activeExercise.targetAngle,
+      holdSeconds: activeExercise.holdSeconds,
+      repsTarget: activeExercise.repsTarget,
       repsCompleted: completedRepsCount,
       avgAngle,
       accuracy,
-      status: statusOverride || (completedRepsCount >= prescription.repsTarget ? 'Completed' : 'Partial'),
+      status: statusOverride || (completedRepsCount >= activeExercise.repsTarget ? 'Completed' : 'Partial'),
     };
 
     setRecords(prev => [newRecord, ...prev]);
     return newRecord;
-  }, [selectedPatient, activeTargetConfig, prescription, currentTargetAngle]);
+  }, [selectedPatient, activeTargetConfig, activeExercise, currentTargetAngle]);
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current) {
@@ -243,7 +256,7 @@ export function useGuidedPhysio(fingers = []) {
   useEffect(() => {
     if (!guidedActive) return;
 
-    const target = prescription.targetAngle;
+    const target = activeExercise.targetAngle;
     const reachThreshold = Math.max(15, target - 10);
     const releaseThreshold = Math.min(25, Math.round(target * 0.35));
 
@@ -254,7 +267,7 @@ export function useGuidedPhysio(fingers = []) {
         setPhase('HOLDING');
         holdSamplesRef.current = [currentTargetAngle];
 
-        let remaining = prescription.holdSeconds;
+        let remaining = activeExercise.holdSeconds;
         setHoldRemaining(remaining);
         say(`Target reached. Hold for ${remaining}.`, true);
 
@@ -283,7 +296,7 @@ export function useGuidedPhysio(fingers = []) {
             guidedRepsRef.current = nextReps;
             setGuidedReps(nextReps);
 
-            if (nextReps >= prescription.repsTarget) {
+            if (nextReps >= activeExercise.repsTarget) {
               phaseRef.current = 'COMPLETED';
               setPhase('COMPLETED');
               setGuidedActive(false);
@@ -306,7 +319,7 @@ export function useGuidedPhysio(fingers = []) {
         say('Bend your finger slowly.', true);
       }
     }
-  }, [guidedActive, currentTargetAngle, prescription, clearHoldTimer, say, saveSessionRecord]);
+  }, [guidedActive, currentTargetAngle, activeExercise, clearHoldTimer, say, saveSessionRecord]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -321,7 +334,7 @@ export function useGuidedPhysio(fingers = []) {
     [records, selectedPatient.id]
   );
 
-  const isTargetReached = ghostEnabled && currentTargetAngle >= Math.max(15, prescription.targetAngle - 10);
+  const isTargetReached = ghostEnabled && currentTargetAngle >= Math.max(15, activeExercise.targetAngle - 10);
 
   return {
     patients,
@@ -333,6 +346,11 @@ export function useGuidedPhysio(fingers = []) {
     patientRecords,
     prescription,
     setPrescription,
+    exerciseMode,
+    setExerciseMode,
+    customPrescription,
+    setCustomPrescription,
+    activeExercise,
     activeTargetConfig,
     ghostEnabled,
     setGhostEnabled,

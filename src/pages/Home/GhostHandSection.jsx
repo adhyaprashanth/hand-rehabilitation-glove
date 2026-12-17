@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import SectionTitle from '../../components/common/SectionTitle';
 import SingleHand3DCanvas from '../../components/hand/GhostHand3D';
-import { angleToPercent } from '../../hooks/useGuidedPhysio';
+import { angleToPercent, PRESCRIPTION_TARGETS } from '../../hooks/useGuidedPhysio';
 import {
   Ghost,
   Volume2,
@@ -21,6 +21,8 @@ import {
   Timer,
   CheckCircle2,
   Rotate3d,
+  Stethoscope,
+  Sliders,
 } from 'lucide-react';
 
 const PHASE_LABELS = {
@@ -77,11 +79,14 @@ function getPrescribedGhostPose(elapsedSec, targetIds, targetAngle, holdSeconds)
 
 export default function GhostHandSection({ fingers = [], guidedPhysio, isLight = false }) {
   const sharedRotRef = useRef({ x: 0.12, y: 0.35 });
+  const activeEx = guidedPhysio.activeExercise || guidedPhysio.prescription;
+  const isCustomMode = guidedPhysio.exerciseMode === 'custom';
+
   const [ghostCycle, setGhostCycle] = useState(() =>
-    getPrescribedGhostPose(0, guidedPhysio.activeTargetConfig.fingers, guidedPhysio.prescription.targetAngle, guidedPhysio.prescription.holdSeconds)
+    getPrescribedGhostPose(0, guidedPhysio.activeTargetConfig.fingers, activeEx.targetAngle, activeEx.holdSeconds)
   );
 
-  // Continuous Ghost Hand exercise demonstration matched to the therapist prescription
+  // Continuous Ghost Hand exercise demonstration matched to active mode (Therapist Prescribed or Custom)
   useEffect(() => {
     const start = performance.now();
     let rafId = 0;
@@ -90,15 +95,22 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
         getPrescribedGhostPose(
           (now - start) / 1000,
           guidedPhysio.activeTargetConfig.fingers,
-          guidedPhysio.prescription.targetAngle,
-          guidedPhysio.prescription.holdSeconds
+          activeEx.targetAngle,
+          activeEx.holdSeconds
         )
       );
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [guidedPhysio.activeTargetConfig.fingers, guidedPhysio.prescription.targetAngle, guidedPhysio.prescription.holdSeconds]);
+  }, [guidedPhysio.activeTargetConfig.fingers, activeEx.targetAngle, activeEx.holdSeconds]);
+
+  const handleModeChange = (mode) => {
+    if (guidedPhysio.guidedActive) {
+      guidedPhysio.stopGuidedSession();
+    }
+    guidedPhysio.setExerciseMode(mode);
+  };
 
   const fingerMap = {};
   fingers.forEach(f => { fingerMap[f.id] = f; });
@@ -122,7 +134,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
 
         {/* Shared Controls & Voice Guidance Bar */}
         <div
-          className="mb-6 p-4 rounded-xl flex flex-col gap-3"
+          className="mb-6 p-4 rounded-xl flex flex-col gap-3.5"
           style={{
             background: '#0F1E30',
             border: guidedPhysio.guidedActive
@@ -130,6 +142,58 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
               : '1px solid #26354A',
           }}
         >
+          {/* Mode Switcher: Therapist Prescribed vs Choose Exercise */}
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b"
+            style={{ borderColor: isLight ? 'rgba(148,163,184,0.28)' : 'rgba(255,255,255,0.08)' }}
+          >
+            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+              Exercise Source
+            </span>
+            <div
+              className="inline-flex p-1 rounded-lg gap-1"
+              style={{
+                background: isLight ? 'rgba(226,232,240,0.75)' : '#08111F',
+                border: isLight ? '1px solid rgba(148,163,184,0.35)' : '1px solid #1E3048',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => handleModeChange('prescribed')}
+                className="px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-all"
+                style={{
+                  background: !isCustomMode
+                    ? (isLight ? '#2563EB' : 'rgba(34,211,238,0.18)')
+                    : 'transparent',
+                  color: !isCustomMode
+                    ? (isLight ? '#FFFFFF' : '#67E8F9')
+                    : (isLight ? '#475569' : '#94A3B8'),
+                  border: !isCustomMode && !isLight ? '1px solid rgba(34,211,238,0.4)' : '1px solid transparent',
+                }}
+              >
+                <Stethoscope className="w-3.5 h-3.5" />
+                <span>Therapist Prescribed</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange('custom')}
+                className="px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-all"
+                style={{
+                  background: isCustomMode
+                    ? (isLight ? '#2563EB' : 'rgba(59,130,246,0.22)')
+                    : 'transparent',
+                  color: isCustomMode
+                    ? (isLight ? '#FFFFFF' : '#93C5FD')
+                    : (isLight ? '#475569' : '#94A3B8'),
+                  border: isCustomMode && !isLight ? '1px solid rgba(59,130,246,0.45)' : '1px solid transparent',
+                }}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Choose Exercise</span>
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div
@@ -144,7 +208,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-display font-600 text-sm text-white">
-                    Prescribed: {guidedPhysio.activeTargetConfig.label}
+                    {isCustomMode ? 'Selected' : 'Prescribed'}: {guidedPhysio.activeTargetConfig.label}
                   </span>
                   <span
                     className="px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider"
@@ -164,9 +228,9 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
                   )}
                 </div>
                 <p className="text-xs text-slate-400 mt-1">
-                  Target Angle: <span className="text-cyan-400 font-mono font-semibold">{guidedPhysio.prescription.targetAngle}°</span>
-                  {' · '}Required Reps: <span className="text-emerald-400 font-mono font-semibold">{guidedPhysio.guidedReps}/{guidedPhysio.prescription.repsTarget}</span>
-                  {' · '}Hold Time: <span className="text-slate-200 font-mono">{guidedPhysio.prescription.holdSeconds}s</span>
+                  Target Angle: <span className="text-cyan-400 font-mono font-semibold">{activeEx.targetAngle}°</span>
+                  {' · '}Required Reps: <span className="text-emerald-400 font-mono font-semibold">{guidedPhysio.guidedReps}/{activeEx.repsTarget}</span>
+                  {' · '}Hold Time: <span className="text-slate-200 font-mono">{activeEx.holdSeconds}s</span>
                 </p>
               </div>
             </div>
@@ -230,6 +294,76 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
               </button>
             </div>
           </div>
+
+          {/* Inline Custom Exercise Picker (when "Choose Exercise" is selected) */}
+          {isCustomMode && (
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 rounded-lg"
+              style={{
+                background: isLight ? 'rgba(241,245,255,0.85)' : '#08111F',
+                border: isLight ? '1px solid rgba(148,163,184,0.35)' : '1px solid #1E3048',
+              }}
+            >
+              <div>
+                <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">
+                  Finger / Movement
+                </label>
+                <select
+                  value={guidedPhysio.customPrescription.targetId}
+                  onChange={e => guidedPhysio.setCustomPrescription(p => ({ ...p, targetId: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 rounded-md text-xs text-white bg-[#0F1E30] border border-[#2A3F58] focus:outline-none focus:border-cyan-400"
+                >
+                  {PRESCRIPTION_TARGETS.map(t => (
+                    <option key={t.id} value={t.id}>{t.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[10px] font-mono mb-1">
+                  <span className="text-slate-400 uppercase">Target Angle</span>
+                  <span className="text-cyan-400 font-bold">{guidedPhysio.customPrescription.targetAngle}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={90}
+                  step={5}
+                  value={guidedPhysio.customPrescription.targetAngle}
+                  onChange={e => guidedPhysio.setCustomPrescription(p => ({ ...p, targetAngle: Number(e.target.value) }))}
+                  className="w-full accent-cyan-400 cursor-pointer mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">
+                  Required Reps
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={guidedPhysio.customPrescription.repsTarget}
+                  onChange={e => guidedPhysio.setCustomPrescription(p => ({ ...p, repsTarget: Math.max(1, Number(e.target.value)) }))}
+                  className="w-full px-2.5 py-1.5 rounded-md text-xs text-white bg-[#0F1E30] border border-[#2A3F58] font-mono focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">
+                  Hold Duration (sec)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={guidedPhysio.customPrescription.holdSeconds}
+                  onChange={e => guidedPhysio.setCustomPrescription(p => ({ ...p, holdSeconds: Math.max(1, Number(e.target.value)) }))}
+                  className="w-full px-2.5 py-1.5 rounded-md text-xs text-white bg-[#0F1E30] border border-[#2A3F58] font-mono focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Voice Cue Bar */}
           <div
@@ -313,7 +447,7 @@ export default function GhostHandSection({ fingers = [], guidedPhysio, isLight =
                   {guidedPhysio.currentTargetAngle}°
                 </span>
                 <p className="text-[10px] font-mono text-slate-400">
-                  Target: {guidedPhysio.prescription.targetAngle}°
+                  Target: {activeEx.targetAngle}°
                 </p>
               </div>
             </div>
