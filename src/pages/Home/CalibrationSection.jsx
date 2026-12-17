@@ -3,11 +3,9 @@
  */
 
 import CalibrationPanel from '../../components/status/CalibrationPanel';
-import SystemStatus from '../../components/status/SystemStatus';
 import SectionTitle from '../../components/common/SectionTitle';
 
 export default function CalibrationSection({
-  systemStatus,
   fingers,
   calibration,
   calibratedStatus,
@@ -39,15 +37,6 @@ export default function CalibrationSection({
             onResetCalibration={onResetCalibration}
             isSerialConnected={isSerialConnected}
           />
-        </div>
-
-        {/* System status */}
-        <div>
-          <SectionTitle
-            title="SYSTEM STATUS"
-            subtitle="Live connection status of all hardware and cloud components."
-          />
-          <SystemStatus systemStatus={systemStatus} />
         </div>
 
       </div>

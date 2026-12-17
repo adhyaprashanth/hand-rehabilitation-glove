@@ -307,6 +307,10 @@ export default function PhysioVoiceAssistant({
   const mediaStreamRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
+  const audioCtxRef = useRef(null);
+  const vadIntervalRef = useRef(null);
+  const lastSpeechAtRef = useRef(0);
+  const finalizeVoiceRef = useRef(null);
   const shouldKeepListeningRef = useRef(false);
   const recorderFallbackActiveRef = useRef(false);
   const accumulatedFinalRef = useRef('');
@@ -364,6 +368,18 @@ export default function PhysioVoiceAssistant({
     if (discardChunks) {
       audioChunksRef.current = [];
     }
+    if (vadIntervalRef.current) {
+      clearInterval(vadIntervalRef.current);
+      vadIntervalRef.current = null;
+    }
+    try {
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        audioCtxRef.current.close();
+      }
+    } catch {
+      // ignore
+    }
+    audioCtxRef.current = null;
     try {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
@@ -441,13 +457,14 @@ export default function PhysioVoiceAssistant({
         text,
       };
 
-      const nextHistory = [...messagesRef.current, userMsg];
+      const prevHistory = messagesRef.current;
+      const nextHistory = [...prevHistory, userMsg];
       setMessages(nextHistory);
       setIsLoading(true);
 
       const { reply, source } = await askPhysioAssistant({
         message: text,
-        history: nextHistory,
+        history: prevHistory,
         context: buildContext(),
       });
 
@@ -511,6 +528,10 @@ export default function PhysioVoiceAssistant({
   const finalizeVoiceCapture = useCallback(() => {
     shouldKeepListeningRef.current = false;
     clearSilenceTimer();
+    if (vadIntervalRef.current) {
+      clearInterval(vadIntervalRef.current);
+      vadIntervalRef.current = null;
+    }
     try {
       recognitionRef.current?.stop();
     } catch {
@@ -553,6 +574,10 @@ export default function PhysioVoiceAssistant({
     }
   }, [clearSilenceTimer, stopMediaHardware, submitQuery, submitAudioCapture]);
 
+  useEffect(() => {
+    finalizeVoiceRef.current = finalizeVoiceCapture;
+  }, [finalizeVoiceCapture]);
+
   const startRecognitionSession = useCallback(() => {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) return null;
@@ -576,13 +601,14 @@ export default function PhysioVoiceAssistant({
       lastInterimRef.current = interim.trim();
       const combined = `${accumulatedFinalRef.current}${lastInterimRef.current}`.trim();
       if (combined) {
+        lastSpeechAtRef.current = Date.now();
         setSpokenInterimText(combined);
         clearSilenceTimer();
         silenceTimerRef.current = setTimeout(() => {
           if (shouldKeepListeningRef.current) {
-            finalizeVoiceCapture();
+            finalizeVoiceRef.current?.();
           }
-        }, 1700);
+        }, 3500);
       }
     };
 
@@ -652,6 +678,7 @@ export default function PhysioVoiceAssistant({
 
     shouldKeepListeningRef.current = true;
     setIsListening(true);
+    lastSpeechAtRef.current = Date.now();
 
     // Start MediaRecorder so voice capture stays alive even if browser SpeechRecognition drops
     if (stream && typeof MediaRecorder !== 'undefined') {
@@ -668,6 +695,43 @@ export default function PhysioVoiceAssistant({
         mediaRecorderRef.current = null;
       }
     }
+
+    // Monitor microphone energy and auto-process after 3.5 seconds of silence
+    let analyser = null;
+    let timeData = null;
+    if (stream && typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const src = ctx.createMediaStreamSource(stream);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        src.connect(analyser);
+        timeData = new Uint8Array(analyser.fftSize);
+        audioCtxRef.current = ctx;
+      } catch {
+        analyser = null;
+      }
+    }
+
+    vadIntervalRef.current = setInterval(() => {
+      if (!shouldKeepListeningRef.current) return;
+      if (analyser && timeData) {
+        analyser.getByteTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i += 1) {
+          const norm = (timeData[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+        if (rms > 0.022) {
+          lastSpeechAtRef.current = Date.now();
+        }
+      }
+      if (Date.now() - lastSpeechAtRef.current >= 3500) {
+        finalizeVoiceRef.current?.();
+      }
+    }, 200);
 
     // Also start browser SpeechRecognition for live word-by-word interim captions
     if (speechRecSupported) {
